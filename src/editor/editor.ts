@@ -42,6 +42,7 @@ export class Editor {
   openScripts: string[] = [];
   activeScript: string | null = null;
   playing = false;
+  publishing = false;
   output: OutputLine[] = [];
   toastText: { text: string; kind: 'ok' | 'bad' | 'info'; key: number } | null = null;
   clipboard: Node[][] = [];
@@ -81,7 +82,7 @@ export class Editor {
   subscribe = (fn: () => void) => { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; };
   getVersion = () => this.version;
   bump() { this.version++; for (const l of [...this.listeners]) l(); }
-  set(patch: Partial<Pick<Editor, 'tool' | 'localSpace' | 'snap' | 'gridStep' | 'angleStep' | 'ortho' | 'collisions' | 'terrain' | 'panel' | 'activeScript' | 'openScripts' | 'playing'>>) { Object.assign(this, patch); this.bump(); }
+  set(patch: Partial<Pick<Editor, 'tool' | 'localSpace' | 'snap' | 'gridStep' | 'angleStep' | 'ortho' | 'collisions' | 'terrain' | 'panel' | 'activeScript' | 'openScripts' | 'playing' | 'publishing'>>) { Object.assign(this, patch); this.bump(); }
   toast(text: string, kind: 'ok' | 'bad' | 'info' = 'info') { this.toastText = { text, kind, key: Date.now() }; this.bump(); }
   log(line: Omit<OutputLine, 'at'>) { this.output.push({ ...line, at: Date.now() }); if (this.output.length > 1500) this.output.splice(0, 300); this.bump(); }
   /** Runs an edit and shows what went wrong, if anything, instead of failing silently. */

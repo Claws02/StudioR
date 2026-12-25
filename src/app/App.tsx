@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { ChevronDown, Code, FolderTree, Menu, Mountain, Play, Plus, Redo2, SlidersHorizontal, Sparkles, Terminal, Undo2 } from 'lucide-react';
+import { ChevronDown, CloudUpload, Code, FolderTree, Menu, Mountain, Play, Plus, Redo2, SlidersHorizontal, Sparkles, Terminal, Undo2 } from 'lucide-react';
 import { editor, type PanelName, useEditorVersion } from '@/editor/editor';
 import { Explorer } from '@/components/Explorer';
 import { Insert } from '@/components/Insert';
@@ -15,6 +15,7 @@ import { shortcuts } from './shortcuts';
 const ScriptEditor = lazy(() => import('@/components/ScriptEditor').then((m) => ({ default: m.ScriptEditor })));
 const PlayView = lazy(() => import('@/components/PlayView').then((m) => ({ default: m.PlayView })));
 const Assistant = lazy(() => import('@/components/Assistant').then((m) => ({ default: m.Assistant })));
+const Publish = lazy(() => import('@/components/Publish').then((m) => ({ default: m.Publish })));
 const Docs = lazy(() => import('@/components/Docs').then((m) => ({ default: m.Docs })));
 
 const TITLES: Partial<Record<NonNullable<PanelName>, string>> = { explorer: 'Explorer', properties: 'Properties', insert: 'Insert', terrain: 'Terrain', output: 'Output', docs: 'API reference', ai: 'Assistant', publish: 'Publish' };
@@ -47,6 +48,7 @@ export function App() {
       <IconButton label="Redo" disabled={!editor.doc.canRedo} onClick={() => editor.doc.redo()}><Redo2 size={19} /></IconButton>
       <span className="flex-1" />
       {editor.openScripts.length > 0 && <button type="button" className="btn" aria-pressed={code} onClick={() => setSplit(!split)}><Code size={18} /><span className="hidden sm:inline">Scripts</span></button>}
+      <button type="button" className="btn" aria-label="Publish" onClick={() => editor.set({ publishing: true })}><CloudUpload size={18} /><span className="hidden sm:inline">Publish</span></button>
       <button type="button" className="btn btn-go" onClick={() => void play()} disabled={!ready}><Play size={17} fill="currentColor" />Play</button>
     </header>
 
@@ -64,6 +66,7 @@ export function App() {
     {!wide && <nav className="flex shrink-0 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]" aria-label="Panels">{tab('ai', Sparkles, 'Assistant')}{tab('explorer', FolderTree, 'Explorer')}{tab('insert', Plus, 'Insert')}{tab('properties', SlidersHorizontal, 'Properties')}{tab('terrain', Mountain, 'Terrain')}{tab('output', Terminal, 'Output')}</nav>}
 
     {editor.playing && <Suspense fallback={null}><PlayView /></Suspense>}
+    {editor.publishing && <Suspense fallback={null}><Publish onClose={() => editor.set({ publishing: false })} /></Suspense>}
     {menu && <ProjectMenu tab={menu} onClose={() => setMenu(null)} />}
     {toast && <div role="status" className={`glass rise fixed bottom-24 left-1/2 z-[60] max-w-[90%] -translate-x-1/2 px-4 py-2 ${toast.kind === 'bad' ? '!bg-bad text-black' : ''}`}>{toast.text}</div>}
   </div>;
