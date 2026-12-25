@@ -422,6 +422,34 @@ static int hostLoad(lua_State* L)
     return 1;
 }
 
+#ifdef __EMSCRIPTEN__
+// A question the script needs answered at once (raycasts, key state): calls Module.onSync(vm, op, payload).
+EM_JS(char*, jsSync, (void* vm, const char* op, const char* payload), {
+    var out = Module["onSync"] ? Module["onSync"](vm, UTF8ToString(op), UTF8ToString(payload)) : "null";
+    var n = lengthBytesUTF8(out) + 1;
+    var p = _malloc(n);
+    stringToUTF8(out, p, n);
+    return p;
+});
+#else
+static char* jsSync(void*, const char*, const char*) { return strdup("null"); }
+#endif
+
+// host.sync(op, value) -> value
+static int hostSync(lua_State* L)
+{
+    const char* op = luaL_checkstring(L, 1);
+    std::string payload;
+    lua_settop(L, 2);
+    jsonEncode(L, 2, payload, 0);
+    char* res = jsSync(vmOf(L), op, payload.c_str());
+    std::string text(res);
+    free(res);
+    JsonReader r{L, text.data(), text.data() + text.size()};
+    r.value(0);
+    return 1;
+}
+
 static int hostNow(lua_State* L)
 {
     lua_pushnumber(L, nowMs() / 1000.0);
@@ -463,7 +491,7 @@ EXPORT Vm* vm_new()
     luaL_openlibs(L);
     lua_newtable(L);
     const luaL_Reg fns[] = {
-        {"emit", hostEmit}, {"newobject", hostNewObject}, {"setvectormeta", hostSetVectorMeta}, {"load", hostLoad},
+        {"emit", hostEmit}, {"newobject", hostNewObject}, {"setvectormeta", hostSetVectorMeta}, {"load", hostLoad}, {"sync", hostSync},
         {"now", hostNow}, {"memory", hostMemory}, {"jsonencode", hostJsonEncode}, {"jsondecode", hostJsonDecode}, {nullptr, nullptr}};
     for (const luaL_Reg* f = fns; f->name; ++f)
     {

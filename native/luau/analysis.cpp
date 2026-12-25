@@ -132,7 +132,7 @@ struct Files : FileResolver
 struct Configs : ConfigResolver
 {
     Config config;
-    Configs() { config.mode = Mode::Nonstrict; }
+    Configs() { config.mode = Mode::Strict; }
     const Config& getConfig(const ModuleName&, const TypeCheckLimits&) const override { return config; }
 };
 
@@ -375,7 +375,16 @@ EXPORT const char* an_check(const char* name)
                 key = up->key;
             if (!key.empty() && S->children.count(key))
                 continue;
-            add(e.location, "warning", "TypeError", toString(e));
+            std::string msg = toString(e);
+            if (const PropertyAccessViolation* pv = get<PropertyAccessViolation>(e))
+            {
+                if (S->children.count(pv->key))
+                    continue;
+                // The solver calls writing to a member that does not exist "read-only". Say what is actually wrong.
+                if (const ExternType* et = get<ExternType>(follow(pv->table)); et && !lookupExternTypeProp(et, pv->key))
+                    msg = "'" + pv->key + "' is not a member of " + et->name;
+            }
+            add(e.location, "warning", "TypeError", msg);
         }
         for (const LintWarning& w : r.lintResult.errors)
             add(w.location, "error", LintWarning::getName(w.code), w.text);
@@ -491,6 +500,8 @@ EXPORT const char* an_hover(const char* name, int line, int col)
             {
                 label = l->name.value;
                 at = l->location;
+                if (std::optional<Binding> b = findBindingAtPosition(*m, *sm, pos))
+                    t = b->typeId;
             }
             else if (AstExpr* ex = eol.getExpr())
             {

@@ -222,3 +222,12 @@ for (const [s, p] of Object.entries(pages)) writeFileSync(join(dir, `${s}.json`)
 writeFileSync(join(dir, 'index.json'), JSON.stringify({ source: 'https://github.com/Roblox/creator-docs', commit, studio, license: 'CC-BY-4.0, (c) Roblox Corporation. Shortened and reformatted by StudioR.', entries: index }));
 const missing = Object.keys(reflection.classes).filter((c) => !classNames.has(c)).length;
 console.log(`${classes.length} classes, ${datatypes.length} datatypes, ${enums.length} enums, ${libraries.length} libraries; ${missing} file-format classes have no public documentation`);
+
+// ---------------------------------------------------------------- member names for the play-test runtime
+const members = {};
+for (const c of classes) {
+  const m = (c.methods ?? []).concat(c.callbacks ?? []).filter((x) => isOpen(x.security)).map((x) => short(x.name));
+  const e = (c.events ?? []).filter((x) => isOpen(x.security)).map((x) => short(x.name));
+  if (m.length || e.length) members[c.name] = [m, e];
+}
+writeFileSync(join(root, 'src/preview/members.json'), JSON.stringify(members));
