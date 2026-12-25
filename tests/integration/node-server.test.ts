@@ -15,7 +15,7 @@ test('the Node server serves the app, keeps its files private and survives a res
   const rb = fakeRoblox(), one = await start({ port: 0, host: '127.0.0.1', dir: data, site, env: { fetch: rb.send } });
   const page = await fetch(`http://127.0.0.1:${one.port}/`);
   expect(await page.text()).toBe('<p>app</p>');
-  expect(page.headers.get('content-security-policy')).toContain("object-src 'none'");
+  expect(page.headers.get('content-security-policy')).toBe("frame-ancestors 'none'");
   for (const p of ['/../private.txt', '/%2e%2e/private.txt', '/..%2fprivate.txt']) expect(await raw(one.port, p)).not.toBe(200);
   const c = new RobloxClient(`http://127.0.0.1:${one.port}`);
   await c.signIn(one.passcode);

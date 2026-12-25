@@ -297,6 +297,14 @@ function ops.leave(d)
 	return "ok"
 end
 function ops.close() for _, c in rt.closers do rt.spawn(c.owner, c.fn) end return "ok" end
+-- Which methods and events have code behind them, for docs/compatibility/preview.md.
+function ops.coverage()
+	local methods, events = {}, {}
+	for cls, list in rt.METHODS do local names = {} for k in list do table.insert(names, k) end table.sort(names) methods[cls] = names end
+	for e in rt.EVENTS do table.insert(events, e) end
+	table.sort(events)
+	return host.jsonencode({ methods = methods, events = events })
+end
 -- Runs a line typed in the console, or a test's code.
 function ops.eval(d)
 	local env = setmetatable({ script = nil, game = rt.game.ud, workspace = rt.service("Workspace").ud, require = rt.require }, { __index = base, __newindex = function(_, k, v) G_[k] = v rawset(base, k, v) end })

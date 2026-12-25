@@ -33,7 +33,7 @@ test('Animator tracks play a clip that has the uploaded id, fire markers and end
   const { doc, s } = world(), rig = humanoid(doc, s.Workspace!, 'Guard', M.at([20, 3, 0]), LOOK), clip = addPreset(doc, 'Attack', jointsOf(doc, rig));
   doc.setAttrs(clip, { AssetId: pv('string', '123456') });
   doc.create('KeyframeMarker', doc.children(clip)[2]!.id, { name: 'Hit', props: { Value: pv('string', 'hard') } });
-  doc.create('Animation', s.ReplicatedStorage!, { name: 'Swing', props: { AnimationId: pv('ContentId', 'rbxassetid://123456') } });
+  doc.create('Animation', s.ReplicatedStorage!, { name: 'Swing', props: { AnimationContent: pv('Content', { uri: 'rbxassetid://123456' }) } });
   doc.create('Animator', doc.children(rig).find((c) => c.cls === 'Humanoid')!.id);
   doc.create('LocalScript', s.sps!, { props: src(`
 local animator = workspace:WaitForChild("Guard").Humanoid.Animator

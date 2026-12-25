@@ -345,6 +345,8 @@ export class PlaySession {
       this.client?.call('seat', d);
     });
   }
+  /** The methods and events the preview has code for. */
+  coverage(): { methods: Record<string, string[]>; events: string[] } { return JSON.parse(this.server.call('coverage', {})) as { methods: Record<string, string[]>; events: string[] }; }
   /** Runs a line from the console. */
   eval(code: string, side: 'server' | 'client' = 'server'): string {
     const vm = side === 'server' ? this.server : this.client;

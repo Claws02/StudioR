@@ -48,6 +48,7 @@ export interface StepResult {
   hum: { id: string; d: Vec3; g: boolean; s: number; reached?: boolean; fell?: boolean }[];
 }
 
+const pair = (a: string, b: string) => `${a}|${b}`;
 const JOINTS = ['Weld', 'WeldConstraint', 'Motor6D', 'Motor', 'Snap', 'ManualWeld', 'RigidConstraint'];
 const HINGES = ['HingeConstraint', 'BallSocketConstraint', 'RopeConstraint', 'RodConstraint', 'SpringConstraint', 'PrismaticConstraint', 'CylindricalConstraint', 'UniversalConstraint'];
 const FORCES = ['AlignPosition', 'AlignOrientation', 'LinearVelocity', 'AngularVelocity', 'VectorForce', 'Torque', 'BodyVelocity', 'BodyPosition', 'BodyGyro', 'BodyForce', 'BodyAngularVelocity', 'BodyThrust'];
@@ -66,6 +67,12 @@ export class Physics {
   readonly characters = new Map<string, Character>();
   private limbOf = new Map<string, Character>();
   private links = new Map<string, Set<string>>();
+  /** Pairs a NoCollisionConstraint keeps from touching. */
+  private passes = new Set<string>();
+  private hooks: RAPIER.PhysicsHooks = {
+    filterContactPair: (a, b) => (this.passes.has(pair(this.owner.get(a) ?? '', this.owner.get(b) ?? '')) ? null : RAPIER.SolverFlags.COMPUTE_IMPULSE),
+    filterIntersectionPair: () => true,
+  };
   private jointIds = new Map<string, [string, string]>();
   private constraints = new Map<string, ImpulseJoint>();
   private forces = new Set<string>();
@@ -109,7 +116,7 @@ export class Physics {
       if (!n) continue;
       if (this.isPart(id)) {
         if (moved.has(id)) this.teleportPart(id); else this.dirty.add(id);
-      } else if (JOINTS.includes(n.cls)) this.linkJoint(id);
+      } else if (JOINTS.includes(n.cls) || n.cls === 'NoCollisionConstraint') this.linkJoint(id);
       else if (HINGES.includes(n.cls)) this.dirtyConstraints.add(id);
       else if (FORCES.includes(n.cls)) { if (this.inWorld(id)) this.forces.add(id); else this.forces.delete(id); }
       else if (n.cls === 'Humanoid') { const m = n.parent; if (m) for (const c of this.tree.children(m)) if (this.isPart(c.id)) this.dirty.add(c.id); }
@@ -132,6 +139,7 @@ export class Physics {
     const b = this.p<string>(id, 'Part1') ?? (n.cls === 'RigidConstraint' ? this.tree.get(this.p<string>(id, 'Attachment1') ?? '')?.parent : null);
     if (!a || !b || this.p(id, 'Enabled') === false || !this.inWorld(id)) return;
     this.jointIds.set(id, [a, b]);
+    if (n.cls === 'NoCollisionConstraint') { this.passes.add(pair(a, b)).add(pair(b, a)); this.dirty.add(a).add(b); return; }
     for (const [x, y] of [[a, id], [b, id]] as const) (this.links.get(x) ?? this.links.set(x, new Set()).get(x)!).add(y);
     this.dirty.add(a).add(b);
   }
@@ -139,6 +147,7 @@ export class Physics {
     const j = this.jointIds.get(id);
     if (!j) return;
     this.jointIds.delete(id);
+    this.passes.delete(pair(j[0], j[1])); this.passes.delete(pair(j[1], j[0]));
     for (const p of j) { this.links.get(p)?.delete(id); this.dirty.add(p); }
   }
 
@@ -263,6 +272,7 @@ export class Physics {
       d.setDensity(this.p<boolean>(id, 'Massless') && group.size > 1 ? 0 : Math.max(density!, 0.01)).setFriction(friction!).setRestitution(bounce!);
       d.setFrictionCombineRule(RAPIER.CoefficientCombineRule.Average).setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Average);
       d.setSensor(!this.p<boolean>(id, 'CanCollide') && !this.corpse.has(id)).setCollisionGroups(this.groupBits(id)).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS);
+      if (this.passes.size) d.setActiveHooks(RAPIER.ActiveHooks.FILTER_CONTACT_PAIRS);
       const collider = this.world.createCollider(d, body);
       this.owner.set(collider.handle, id);
       a.parts.set(id, { local, collider });
@@ -585,7 +595,7 @@ export class Physics {
       hum.push(this.walk(c, dt));
       c.body.setNextKinematicRotation(M.toQuat(M.yaw([0, 0, 0], c.facing)));
     }
-    this.world.step(this.events);
+    if (this.passes.size) this.world.step(this.events, this.hooks); else this.world.step(this.events);
     this.stale = false;
     const move: StepResult['move'] = [];
     const send = (id: string, cf: CF, vel: Vec3) => {

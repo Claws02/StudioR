@@ -2,7 +2,7 @@ import tailwind from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { offline } from './tools/offline';
+import { offline } from './tools/offline.ts';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({

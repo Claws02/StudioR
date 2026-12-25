@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from 'playwright/test';
 
 interface Studior { editor: import('../../src/editor/editor').Editor; viewport: import('../../src/editor/viewport').Viewport }
@@ -104,4 +105,21 @@ test('works with no connection after the first visit', async ({ page, context, b
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(page.getByText('close to Roblox but not the real engine')).toBeVisible({ timeout: 30_000 });
+});
+
+test('an AI model runs inside the page, from a file', async ({ page }) => {
+  const errors = await open(page);
+  await panel(page, 'Assistant');
+  await page.getByRole('button', { name: 'AI settings' }).click();
+  await page.getByRole('button', { name: /On this device/ }).click();
+  await page.locator('input[accept=".gguf"]').setInputFiles(fileURLToPath(new URL('../fixtures/ai/tiny-random.gguf', import.meta.url)));
+  await expect(page.getByText('Connected. 1 models.')).toBeVisible({ timeout: 45_000 });
+  await page.getByRole('button', { name: 'Close' }).first().click();
+  await page.getByRole('button', { name: 'Change this one' }).click();
+  await page.getByLabel('Ask for a change').fill('hello');
+  await page.getByLabel('Ask for a change').press('Enter');
+  // The fixture is a layer of random numbers, so any streamed text at all shows the whole path works.
+  await expect.poll(() => page.getByRole('log', { name: 'Conversation' }).innerText(), { timeout: 45_000 }).toMatch(/hello[\s\S]{60,}/);
+  await expect(page.getByText(/exceeds|did not load/)).toHaveCount(0);
+  expect(errors.filter((e) => !/SharedArrayBuffer|WebGPU|webgpu/i.test(e))).toEqual([]);
 });

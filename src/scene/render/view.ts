@@ -106,6 +106,8 @@ float tn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return m
     for (const s of this.signs.values()) this.dropMesh(s.mesh);
     for (const d of this.decals.values()) this.dropMesh(d);
     for (const p of this.puffs.values()) { p.points.removeFromParent(); p.points.geometry.dispose(); }
+    for (const r of this.ribbons.values()) { r.mesh.removeFromParent(); r.mesh.geometry.dispose(); }
+    this.ribbons.clear();
     this.signs.clear(); this.decals.clear(); this.puffs.clear(); this.lights.clear();
     this.sync({ touched: new Set([...all].map((n) => n.id)), removed: new Set(), structural: true, reset: true });
   }
@@ -118,6 +120,7 @@ float tn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return m
       const s = this.signs.get(id); if (s) { this.dropMesh(s.mesh); this.signs.delete(id); }
       const d = this.decals.get(id); if (d) { this.dropMesh(d); this.decals.delete(id); }
       const p = this.puffs.get(id); if (p) { p.points.removeFromParent(); this.puffs.delete(id); }
+      const r = this.ribbons.get(id); if (r) { r.mesh.removeFromParent(); r.mesh.geometry.dispose(); this.ribbons.delete(id); }
 
       if (this.tree.get(id) === undefined) this.envDirty = true;
     }
@@ -128,7 +131,8 @@ float tn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return m
       else if (n.cls === 'Lighting' || n.cls === 'Atmosphere' || n.cls === 'Sky' || isA(n.cls, 'PostEffect')) this.envDirty = true;
       else if (n.cls === 'Decal' || n.cls === 'Texture') this.decal(n);
       else if (n.cls === 'SurfaceGui' || n.cls === 'BillboardGui') this.sign(n);
-      else if (['ParticleEmitter', 'Fire', 'Smoke', 'Sparkles'].includes(n.cls)) this.puff(n);
+      else if (['ParticleEmitter', 'Fire', 'Smoke', 'Sparkles', 'Explosion'].includes(n.cls)) this.puff(n);
+      else if (n.cls === 'Beam' || n.cls === 'Trail') this.ribbon(n);
       else if (n.cls === 'Terrain') this.syncTerrain(n, c.reset);
       else if (isA(n.cls, 'GuiObject') || isA(n.cls, 'UIBase')) this.markSign(n);
     }
@@ -178,6 +182,7 @@ float tn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return m
   }
   private environment() {
     this.envDirty = false;
+    this.screenEffects();
     const p = reader(this.tree), l = this.tree.service('Lighting'), id = l?.id ?? '';
     const col = (k: string, d: Vec3) => { const v = l ? p<Vec3>(id, k, d) : d; return new THREE.Color(linear(v[0]), linear(v[1]), linear(v[2])); };
     const dir = this.sunDirection(), up = dir.y, day = THREE.MathUtils.smoothstep(up, -0.12, 0.2), low = (1 - THREE.MathUtils.smoothstep(up, 0.04, 0.42)) * day;
@@ -367,12 +372,13 @@ float tn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return m
   private updateParticles(dt: number) {
     const p = reader(this.tree);
     for (const [id, f] of this.puffs) {
-      const n = this.tree.get(id), c = n && this.worldCF(n);
+      const n = this.tree.get(id), blast = n?.cls === 'Explosion' ? p<Vec3>(id, 'Position', [0, 0, 0]) : null, c: CFrameArray | null | undefined = blast ? [...blast, 1, 0, 0, 0, 1, 0, 0, 0, 1] : n && this.worldCF(n);
       f.points.visible = !!c;
       if (!n || !c) continue;
-      const on = p(id, 'Enabled', true), size = (this.tree.prop(n.parent!, 'Size')?.v as Vec3 | undefined) ?? [1, 1, 1];
+      const on = blast ? f.next < 90 && f.age[0]! > 1e8 : p(id, 'Enabled', true), size = (this.tree.prop(n.parent!, 'Size')?.v as Vec3 | undefined) ?? [1, 1, 1];
       let rate = 24, life = 1.4, speed = 5, big = 1, rise = 0, colA: Vec3 = [1, 1, 1], colB: Vec3 = [1, 1, 1], alpha = 0.8, spread = 0.35;
       if (n.cls === 'Fire') { big = p(id, 'Size', 5) * 0.55; rate = 30; life = 0.9; speed = p(id, 'Heat', 9) * 0.6; colA = p<Vec3>(id, 'Color', [0.93, 0.55, 0.28]); colB = p<Vec3>(id, 'SecondaryColor', [0.55, 0.27, 0.18]); rise = 3; }
+      else if (blast) { const r = p(id, 'BlastRadius', 4); big = r * 0.8; rate = 90 / Math.max(dt, 0.001); life = 0.5; speed = r * 2.2; spread = 3; colA = [1, 0.8, 0.4]; colB = [0.5, 0.2, 0.1]; }
       else if (n.cls === 'Smoke') { big = p(id, 'Size', 1) * 2; rate = 14; life = 3; speed = p(id, 'RiseVelocity', 1) + 1; alpha = p(id, 'Opacity', 0.5) * 0.5; colA = colB = p<Vec3>(id, 'Color', [1, 1, 1]); }
       else if (n.cls === 'Sparkles') { colA = colB = p<Vec3>(id, 'SparkleColor', [0.56, 0.1, 1]); big = 0.5; spread = 1; }
       else {
@@ -406,7 +412,59 @@ float tn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return m
 
   // ------------------------------------------------------------ drawing
   /** True while something moves by itself and the picture must keep refreshing. */
-  get animated() { return this.puffs.size > 0; }
+  get animated() { return this.puffs.size > 0 || [...this.ribbons.values()].some((r) => r.past.length > 0); }
+
+  // ------------------------------------------------------------ beams and trails
+  private ribbons = new Map<string, { mesh: THREE.Mesh; past: { a: Vec3; b: Vec3; t: number }[] }>();
+  private clock = 0;
+  private ribbon(n: Node) {
+    if (this.ribbons.has(n.id)) return;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(66 * 3), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(66 * 4), 4));
+    g.setIndex(Array.from({ length: 32 }, (_, i) => [i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2]).flat());
+    const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    mesh.frustumCulled = false; mesh.renderOrder = 6;
+    this.scene.add(mesh);
+    this.ribbons.set(n.id, { mesh, past: [] });
+  }
+  private updateRibbons(eye: THREE.Vector3, dt: number) {
+    const p = reader(this.tree);
+    this.clock += dt;
+    for (const [id, r] of this.ribbons) {
+      const n = this.tree.get(id), end = (k: string) => { const a = this.tree.prop(id, k); const at = a?.t === 'Ref' && a.v ? this.tree.get(a.v) : undefined, up = at && this.worldCF(at), own = at && (this.tree.prop(at.id, 'CFrame')?.v as CFrameArray | undefined); return up ? (own ? mul(up, own) : up) : null; };
+      const a = n && end('Attachment0'), b = n && end('Attachment1');
+      r.mesh.visible = !!a && !!b && p(id, 'Enabled', true);
+      if (!n || !a || !b || !r.mesh.visible) { r.past.length = 0; continue; }
+      const cs = p<number[][]>(id, 'Color', [[0, 1, 1, 1]]), ts = p<number[][]>(id, 'Transparency', [[0, 0.5, 0]]), mix = (list: number[][], t: number, k: number) => { let i = 0; while (i < list.length - 2 && list[i + 1]![0]! <= t) i++; const x = list[i]!, y = list[Math.min(i + 1, list.length - 1)]!, u = y[0]! > x[0]! ? Math.min(1, Math.max(0, (t - x[0]!) / (y[0]! - x[0]!))) : 0; return x[k]! + (y[k]! - x[k]!) * u; };
+      const pos = r.mesh.geometry.attributes.position as THREE.BufferAttribute, col = r.mesh.geometry.attributes.color as THREE.BufferAttribute;
+      const put = (i: number, t: number, l: THREE.Vector3, q: THREE.Vector3) => { pos.setXYZ(i * 2, l.x, l.y, l.z); pos.setXYZ(i * 2 + 1, q.x, q.y, q.z); for (const k of [0, 1]) col.setXYZW(i * 2 + k, linear(mix(cs, t, 1)), linear(mix(cs, t, 2)), linear(mix(cs, t, 3)), 1 - mix(ts, t, 1)); };
+      if (n.cls === 'Beam') {
+        // A cubic curve that leaves each attachment along its X axis, as Roblox documents.
+        const c0 = p(id, 'CurveSize0', 0), c1 = p(id, 'CurveSize1', 0), w0 = p(id, 'Width0', 1) / 2, w1 = p(id, 'Width1', 1) / 2, P = [new THREE.Vector3(a[0], a[1], a[2]), new THREE.Vector3(a[0] + a[3] * c0, a[1] + a[6] * c0, a[2] + a[9] * c0), new THREE.Vector3(b[0] - b[3] * c1, b[1] - b[6] * c1, b[2] - b[9] * c1), new THREE.Vector3(b[0], b[1], b[2])] as const, curve = new THREE.CubicBezierCurve3(...P);
+        for (let i = 0; i <= 32; i++) { const t = i / 32, at = curve.getPoint(t), side = curve.getTangent(t).cross(eye.clone().sub(at)).normalize().multiplyScalar(w0 + (w1 - w0) * t); put(i, t, at.clone().add(side), at.sub(side)); }
+        r.mesh.geometry.setDrawRange(0, 192);
+      } else {
+        const life = p(id, 'Lifetime', 2), last = r.past.at(-1);
+        if (!last || Math.hypot(last.a[0] - a[0], last.a[1] - a[1], last.a[2] - a[2]) > Math.max(0.1, p(id, 'MinLength', 0.1))) r.past.push({ a: [a[0], a[1], a[2]], b: [b[0], b[1], b[2]], t: this.clock });
+        while (r.past.length && (this.clock - r.past[0]!.t > life || r.past.length > 300)) r.past.shift();
+        const m = Math.min(33, r.past.length);
+        for (let i = 0; i < m; i++) { const q = r.past[Math.round((i / Math.max(1, m - 1)) * (r.past.length - 1))]!; put(i, 1 - (this.clock - q.t) / life < 0 ? 1 : (this.clock - q.t) / life, new THREE.Vector3(...q.a), new THREE.Vector3(...q.b)); }
+        r.mesh.geometry.setDrawRange(0, Math.max(0, m - 1) * 6);
+      }
+      pos.needsUpdate = col.needsUpdate = true;
+    }
+  }
+  /** Lighting's colour correction and blur, applied to the finished picture. */
+  private screenEffects() {
+    const l = this.tree.service('Lighting'), p = reader(this.tree), out: string[] = [];
+    if (l) for (const e of this.tree.children(l.id)) {
+      if (!p(e.id, 'Enabled', true)) continue;
+      if (e.cls === 'ColorCorrectionEffect') { const b = p(e.id, 'Brightness', 0), c = p(e.id, 'Contrast', 0), s = p(e.id, 'Saturation', 0); if (b) out.push(`brightness(${Math.max(0, 1 + b)})`); if (c) out.push(`contrast(${Math.max(0, 1 + c)})`); if (s) out.push(`saturate(${Math.max(0, 1 + s)})`); }
+      else if (e.cls === 'BlurEffect') { const s = p(e.id, 'Size', 24); if (s > 0) out.push(`blur(${Math.min(s, 56) / 4}px)`); }
+    }
+    const f = out.join(' ');
+    if (this.canvas.style.filter !== f) this.canvas.style.filter = f;
+  }
   invalidateLight() { this.envDirty = true; }
   invalidateImages() { for (const d of this.decals.values()) d.userData.dirty = true; for (const s of this.signs.values()) s.dirty = true; }
   resize(w: number, h: number, ratio: number) { this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); }
@@ -425,6 +483,7 @@ float tn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return m
     this.placeLights(focus);
     this.updateSigns(cam, this.canvas.clientHeight || 600);
     this.updateParticles(Math.min(dt, 0.1));
+    this.updateRibbons(cam.position, Math.min(dt, 0.1));
     this.renderer.render(this.scene, cam);
   }
   dispose() { this.parts.dispose(); this.renderer.dispose(); }

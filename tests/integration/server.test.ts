@@ -2,7 +2,10 @@ import { expect, test } from 'vitest';
 import { RobloxClient } from '@/roblox/client';
 import { ENGINE_CHECK, compareWithEngine, publishPlace, type PublishStep } from '@/roblox/publish';
 import { SceneDoc } from '@/scene/doc';
-import { importPlace } from '@/scene/serialization';
+import { importModel, importPlace } from '@/scene/serialization';
+import { humanoid15 } from '@/ai/kits/build';
+import { addPreset } from '@/scene/anim/clip';
+import { jointsOf } from '@/scene/anim/rig';
 import { newPlace } from '@/scene/template';
 import { pv } from '@/scene/values/types';
 import { handle } from '../../server/app';
@@ -93,6 +96,27 @@ test('publishing: pictures first, then the file, then waiting for Roblox to say 
   expect([...back.all()].find((n) => n.cls === 'Decal')!.props).toMatchObject({ TextureContent: { v: { uri: 'rbxassetid://777' } } });
   expect(doc.children(part.id)[0]!.props.Texture!.v).toBe('studior://asset/pic1');
   expect(JSON.parse((await env.store.get('log'))!)).toMatchObject([{ op: 'uploadAsset', status: 200 }, { op: 'uploadPlace', params: { place: '2002' }, status: 200 }]);
+});
+test('an Animation that points at a clip in the project gets that clip uploaded once', async () => {
+  const rb = fakeRoblox(), env = serverEnv({ fetch: rb.send }), b = browser(env), doc = newPlace('Dance');
+  await b.client.signIn(env.passcode); await b.client.saveKey(KEY);
+  const rig = humanoid15(doc, doc.service('Workspace')!.id, 'Rig', [0, 3, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1], { skin: [1, 1, 1], shirt: [1, 1, 1], legs: [1, 1, 1] }), clip = addPreset(doc, 'Wave', jointsOf(doc, rig)), anim = doc.create('Animation', doc.service('ReplicatedStorage')!.id, { props: { AnimationId: pv('ContentId', 'studior://clip/Wave') } });
+  const go = () => publishPlace({ client: b.client, doc, user: '42', place: '2002', publish: true, assets: [], saveAsset: async () => {}, onStep: () => {}, wait: async () => {} }), ups = () => rb.hits.filter((h) => h.url.pathname === '/assets/v1/assets') as { body: unknown }[];
+  await go(); await go();
+  expect(ups()).toHaveLength(1);
+  const up = ups()[0]!.body as { request: object; file: File }, model = new SceneDoc();
+  expect(up.request).toMatchObject({ assetType: 'Animation', displayName: 'Wave' });
+  expect(up.file.type).toBe('model/x-rbxm');
+  importModel(model, new Uint8Array(await up.file.arrayBuffer()), 'root');
+  expect(model.children('root').map((n) => [n.cls, n.children.length])).toEqual([['KeyframeSequence', 7]]);
+  const sent = rb.hits.findLast((h) => h.method === 'PATCH')!.body as { file: File }, back = new SceneDoc();
+  importPlace(back, new Uint8Array(await sent.file.arrayBuffer()), 'x');
+  expect([...back.all()].find((n) => n.cls === 'Animation')!.props.AnimationContent!.v).toEqual({ uri: 'rbxassetid://777' });
+  expect(doc.need(anim).props.AnimationId!.v).toBe('studior://clip/Wave');
+  // Changing the clip means Roblox needs the new one.
+  doc.transact('x', () => doc.setProp(clip, 'Loop', pv('bool', true)));
+  await go();
+  expect(ups()).toHaveLength(2);
 });
 test('saving without publishing, history and rollback', async () => {
   const rb = fakeRoblox(), env = serverEnv({ fetch: rb.send }), b = browser(env);

@@ -16,7 +16,7 @@ export function localPictures(doc: SceneDoc, all: StoredAsset[]): StoredAsset[] 
 export const CLIP = 'studior://clip/';
 /** Clips that an Animation object points at by name. Only those need a copy on Roblox; Clips.play reads the rest from the game. */
 export function localClips(doc: SceneDoc): Node[] {
-  const used = new Set([...doc.all()].filter((n) => n.cls === 'Animation').map((n) => uriOf(n.props.AnimationId ?? pv('string', ''))).filter((u): u is string => !!u?.startsWith(CLIP)).map((u) => u.slice(CLIP.length)));
+  const used = new Set([...doc.all()].filter((n) => n.cls === 'Animation').map((n) => uriOf(n.props.AnimationContent ?? n.props.AnimationId ?? pv('string', ''))).filter((u): u is string => !!u?.startsWith(CLIP)).map((u) => u.slice(CLIP.length)));
   return [...doc.all()].filter((n) => n.cls === 'KeyframeSequence' && used.has(n.name));
 }
 const print = (b: Uint8Array) => { let h = 0x811c9dc5; for (const x of b) h = Math.imul(h ^ x, 0x01000193); return (h >>> 0).toString(16); };

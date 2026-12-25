@@ -8,6 +8,7 @@ rt.isServer = true
 
 local M, G, S = {}, {}, {} -- methods, getters, setters: [class][member]
 rt.M, rt.G, rt.S = M, G, S
+rt.METHODS = M
 local function on(t, cls) t[cls] = t[cls] or {} return t[cls] end
 rt.on = on
 

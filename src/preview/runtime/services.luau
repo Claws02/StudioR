@@ -360,7 +360,8 @@ local function track(self, anim)
 	local t = rt.create("AnimationTrack", "Animation")
 	local a = get(anim)
 	t.name, t.anim, t.model, t.at, t.speed, t.weight, t.marks, t.length = a.name, anim, modelOf(get(self)), 0, 1, 1, {}, 0
-	t.clip = clipFor(a.props.AnimationId)
+	local content = a.props.AnimationContent
+	t.clip = clipFor(a.props.AnimationId or content and content.Uri)
 	t.looped, t.priority = false, 2
 	if t.clip then
 		t.looped = read(t.clip, "Loop") ~= false
@@ -968,6 +969,52 @@ on(M, "Team").GetPlayers = function(self) local o = {} for _, p in PS.GetPlayers
 plS.Team = function(r, v) setRaw(r, "Team", v) if v then setRaw(r, "TeamColor", v.TeamColor) setRaw(r, "Neutral", false) end end
 on(M, "ContentProvider").PreloadAsync = function() end
 events("OnIncomingMessage", "MessageReceived", "SendingMessage")
+on(M, "BadgeService").UserHasBadge = noShop("badge")
+on(M, "BadgeService").AwardBadgeAsync = noShop("badge")
+for _, n in { "GetProductInfo", "GetProductInfoAsync" } do MP[n] = function(_, id) rt.once("product", "Product details live on Roblox. The preview answers with a stand-in.") return { AssetId = id, ProductId = id, Name = "Product " .. tostring(id), Description = "", PriceInRobux = 0, IsForSale = false } end end
+on(M, "GuiService").GetGuiInset = function() return T.Vector2.new(0, 58), T.Vector2.new(0, 0) end
+on(M, "GuiService").IsTenFootInterface = function() return false end
+for _, n in { "Teleport", "TeleportAsync", "TeleportToPlaceInstance", "TeleportPartyAsync", "TeleportToPrivateServer", "TeleportToSpawnByName" } do on(M, "TeleportService")[n] = function() rt.once("tp", "Teleports move players between places on Roblox. The preview stays where it is.") end end
+-- One server, so a message reaches this server's own subscribers, as it does on Roblox.
+local topics = {}
+on(M, "MessagingService").PublishAsync = function(_, topic, v) for _, sub in table.clone(topics[topic] or {}) do rt.spawn(sub.owner, sub.fn, { Data = v, Sent = os.time() }) end end
+on(M, "MessagingService").SubscribeAsync = function(_, topic, fn)
+	local sub = { fn = fn, owner = rt.currentScript() }
+	topics[topic] = topics[topic] or {}
+	table.insert(topics[topic], sub)
+	return { Connected = true, Disconnect = function(c) c.Connected = false local i = table.find(topics[topic], sub) if i then table.remove(topics[topic], i) end end }
+end
+-- An explosion reports every part in reach, pushes loose ones and kills characters close enough to come apart.
+events("Hit")
+table.insert(rt.added, function(r)
+	if r.cls ~= "Explosion" or r.blown then return end
+	r.blown = true
+	if not rt.isServer then return end
+	rt.spawn(nil, function()
+		rt.wait(0)
+		local at, reach, push, joints = read(r, "Position"), read(r, "BlastRadius"), read(r, "BlastPressure"), read(r, "DestroyJointRadiusPercent")
+		local struck = {}
+		for _, ud in WS.GetPartBoundsInRadius(nil, at, reach) do
+			local part = REC[ud]
+			local away = (cframe(part).Position - at).Magnitude
+			fire(r, "Hit", ud, away)
+			local model = part.parent
+			local h = model and rt.humanoidOf(model)
+			if h then if joints > 0 and away <= reach * joints then struck[h] = true end
+			elseif read(part, "Anchored") ~= true and push > 0 then
+				local out = away > 0.01 and (cframe(part).Position - at).Unit or vec(0, 1, 0)
+				BP.ApplyImpulse(ud, (out + vec(0, 0.4, 0)) * math.min(push / 500000, 4) * 60 * BP.GetMass(ud) * (1 - away / (reach * 1.3)))
+			end
+		end
+		for h in struck do
+			local safe = false
+			for _, c in h.parent.kids do if c.cls == "ForceField" then safe = true end end
+			if not safe then rt.setHealth(h, 0) end
+		end
+		rt.wait(1)
+		if r.parent then rt.destroy(r) end
+	end)
+end)
 
 -- ------------------------------------------------------------------ one frame
 function rt.step(dt)
