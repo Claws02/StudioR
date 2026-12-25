@@ -500,8 +500,10 @@ EXPORT const char* an_hover(const char* name, int line, int col)
             {
                 label = l->name.value;
                 at = l->location;
-                if (std::optional<Binding> b = findBindingAtPosition(*m, *sm, pos))
-                    t = b->typeId;
+                // A name's own declaration is outside what findBindingAtPosition will report, so look it up by symbol.
+                for (ScopePtr sc = findScopeAtPosition(*m, l->location.end); sc && !t; sc = sc->parent)
+                    if (auto it = sc->bindings.find(Symbol(l)); it != sc->bindings.end())
+                        t = it->second.typeId;
             }
             else if (AstExpr* ex = eol.getExpr())
             {

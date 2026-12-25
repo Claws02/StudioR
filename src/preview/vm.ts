@@ -5,6 +5,7 @@ import services from './runtime/services.luau?raw';
 import main from './runtime/main.luau?raw';
 import type { Wire } from './wire';
 
+type Vec = [number, number, number];
 export interface VmModule {
   cwrap(name: string, ret: string | null, args: string[]): (...a: unknown[]) => unknown;
   onSync?: (vm: number, op: string, payload: string) => string;
@@ -27,7 +28,7 @@ export type HostOp =
   | { op: 'remote'; id: string; to: string; a: Wire[]; n: number }
   | { op: 'invoke'; id: string; to: string; call: number; a: Wire[]; n: number }
   | { op: 'reply'; call: number; to: string; ok: boolean; a: Wire[]; n: number }
-  | { op: 'terrain'; id: string; k: string; m?: string; c?: number[]; s?: number[]; p?: number[]; r?: number; h?: number }
+  | { op: 'terrain'; id: string; k: string; m?: string; c?: number[]; s?: number[]; p?: number[]; r?: number; h?: number; at?: Vec; n?: Vec; runs?: [string, number, number][] }
   | { op: 'group'; k: 'add' | 'set'; a: string; b?: string; v?: boolean }
   | { op: 'sound'; id: string; k: 'play' | 'stop'; v: string }
   | { op: 'action'; name: string; on: boolean; button?: boolean; title?: string }

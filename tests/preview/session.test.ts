@@ -1,11 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 import { SceneDoc } from '@/scene/doc';
-import { memoryStore, type OutLine, PlaySession } from '@/preview/session';
 import { type CFrameArray, pv, type Vec3 } from '@/scene/values/types';
-
-const wasm = new Uint8Array(readFileSync(fileURLToPath(new URL('../../src/luau-wasm/luau-vm.wasm', import.meta.url))));
+import { play } from './play';
 
 export function world() {
   const doc = new SceneDoc();
@@ -21,13 +17,6 @@ export function part(doc: SceneDoc, parent: string, name: string, at: Vec3, size
   return doc.create('Part', parent, { name, props: { Size: pv('Vector3', size), CFrame: cf(at), Anchored: pv('bool', anchored) } });
 }
 const script = (doc: SceneDoc, cls: string, parent: string, src: string, name = cls) => doc.create(cls, parent, { name, props: { Source: pv('ProtectedString', src) } });
-
-async function play(doc: SceneDoc, seconds: number, runOnly = false) {
-  const lines: OutLine[] = [];
-  const s = await PlaySession.start(doc, { out: (l) => lines.push(l), store: memoryStore() }, { wasm, seed: 1, runOnly });
-  s.run(seconds);
-  return { s, lines, text: (side?: string) => lines.filter((l) => l.level !== 'info' && (!side || l.side === side)).map((l) => l.text) };
-}
 
 test('scripts see Roblox types, services and errors with Roblox wording', async () => {
   const { doc, s } = world();
@@ -133,6 +122,8 @@ local Util = require(game.ReplicatedStorage.Util)
 print(Util.double(21))
 local r = workspace:Raycast(Vector3.new(40, 50, 0), Vector3.new(0, -100, 0))
 print(r.Instance.Name, r.Position.Y, r.Normal)
+local fresh = Instance.new("Part") fresh.Name = "Fresh" fresh.Anchored = true fresh.Position = Vector3.new(-80, 30, 0) fresh.Parent = workspace
+print(workspace:Raycast(Vector3.new(-80, 50, 0), Vector3.new(0, -100, 0)).Instance.Name)
 game.ReplicatedStorage.Ask.OnServerInvoke = function(p, q) return p.Name .. q, Util.double(4) end
 local CS = game:GetService("CollectionService")
 CS:GetInstanceAddedSignal("Hot"):Connect(function(i) print("tag", i.Name) end)
@@ -155,7 +146,7 @@ print(pcall(function() game:GetService("HttpService"):GetAsync("https://example.
   script(doc, 'LocalScript', s.sps!, 'print(game.ReplicatedStorage:WaitForChild("Ask"):InvokeServer("?"))');
   const { text } = await play(doc, 2);
   expect(text('client')).toEqual(['Player1? 8']);
-  expect(text('server')).toEqual(['42', 'Door 10 0, 1, 0', 'tag Door', '3 1', 'door 40, 15, 0 1', '2 2 nil', expect.stringContaining('false 104: Cannot store Instance'), 'Enum.PathStatus.Success true', 'true', expect.stringContaining('Http requests are not enabled')]);
+  expect(text('server')).toEqual(['42', 'Door 10 0, 1, 0', 'Fresh', 'tag Door', '3 1', 'door 40, 15, 0 1', '2 2 nil', expect.stringContaining('false 104: Cannot store Instance'), 'Enum.PathStatus.Success true', 'true', expect.stringContaining('Http requests are not enabled')]);
 });
 
 test('NPCs walk, take damage and die; server-only things stay hidden; runaway scripts are stopped', async () => {

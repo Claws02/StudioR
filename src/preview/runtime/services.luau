@@ -83,6 +83,9 @@ local function runTimers()
 	end
 end
 
+-- Questions about the world first send whatever this script has just changed, so a part can be hit the line after it is made.
+local function ask(op, v) rt.flush() return host.sync(op, v) end
+
 -- ------------------------------------------------------------------ parts
 events("Touched", "TouchEnded")
 local BP, bpG, bpS = on(M, "BasePart"), on(G, "BasePart"), on(S, "BasePart")
@@ -126,7 +129,7 @@ function BP.GetMass(self) return mass(get(self)) end
 function BP.ApplyImpulse(self, v) rt.emit({ op = "phys", id = get(self).id, k = "imp", v = { v.X, v.Y, v.Z } }) end
 function BP.ApplyAngularImpulse(self, v) rt.emit({ op = "phys", id = get(self).id, k = "aimp", v = { v.X, v.Y, v.Z } }) end
 function BP.GetVelocityAtPosition(self) return get(self).vel or ZERO end
-function BP.GetTouchingParts(self) return rt.partsFrom(host.sync("overlap", { id = get(self).id, vm = rt.isServer })) end
+function BP.GetTouchingParts(self) return rt.partsFrom(ask("overlap", { id = get(self).id, vm = rt.isServer })) end
 function BP.SetNetworkOwner() end
 function BP.SetNetworkOwnershipAuto() end
 function BP.GetNetworkOwner() return nil end
@@ -226,7 +229,7 @@ function WS.Raycast(_, origin, dir, p)
 	if rt.typeof(origin) ~= "Vector3" or rt.typeof(dir) ~= "Vector3" then error("invalid argument to 'Raycast' (Vector3 expected)", 2) end
 	local f = filter(p)
 	f.o, f.d = { origin.X, origin.Y, origin.Z }, { dir.X, dir.Y, dir.Z }
-	local h = host.sync("ray", f)
+	local h = ask("ray", f)
 	if type(h) ~= "table" or not h.id then return nil end
 	local r = BYID[h.id]
 	if not r then return nil end
@@ -240,9 +243,9 @@ function WS.FindPartOnRay(self, ray, ignore)
 	if h then return h.Instance, h.Position, h.Normal, h.Material end
 	return nil, ray.Origin + ray.Direction
 end
-function WS.GetPartBoundsInBox(_, c, size, p) local f = filter(p) f.c = { c:GetComponents() } f.s = { size.X, size.Y, size.Z } return rt.partsFrom(host.sync("box", f)) end
-function WS.GetPartBoundsInRadius(_, pos, r, p) local f = filter(p) f.p, f.r = { pos.X, pos.Y, pos.Z }, r return rt.partsFrom(host.sync("ball", f)) end
-function WS.GetPartsInPart(_, part, p) local f = filter(p) f.id = get(part).id return rt.partsFrom(host.sync("overlap", f)) end
+function WS.GetPartBoundsInBox(_, c, size, p) local f = filter(p) f.c = { c:GetComponents() } f.s = { size.X, size.Y, size.Z } return rt.partsFrom(ask("box", f)) end
+function WS.GetPartBoundsInRadius(_, pos, r, p) local f = filter(p) f.p, f.r = { pos.X, pos.Y, pos.Z }, r return rt.partsFrom(ask("ball", f)) end
+function WS.GetPartsInPart(_, part, p) local f = filter(p) f.id = get(part).id return rt.partsFrom(ask("overlap", f)) end
 function wsG.CurrentCamera(r) local c = rt.childNamed(r, "Camera") return c and c.ud end
 function wsG.DistributedGameTime() return rt.now end
 function wsG.Terrain(r) for _, c in r.kids do if c.cls == "Terrain" then return c.ud end end return nil end
@@ -255,6 +258,40 @@ function TR.FillBlock(self, c, s, m) terrain(self, { k = "block", c = { c:GetCom
 function TR.FillBall(self, p, r, m) terrain(self, { k = "ball", p = { p.X, p.Y, p.Z }, r = r, m = m.Name }) end
 function TR.FillCylinder(self, c, h, r, m) terrain(self, { k = "cyl", c = { c:GetComponents() }, h = h, r = r, m = m.Name }) end
 function TR.FillWedge(self, c, s, m) terrain(self, { k = "wedge", c = { c:GetComponents() }, s = { s.X, s.Y, s.Z }, m = m.Name }) end
+local function region(r)
+	local low = r.CFrame.Position - r.Size / 2
+	return { math.round(low.X / 4), math.round(low.Y / 4), math.round(low.Z / 4) }, { math.round(r.Size.X / 4), math.round(r.Size.Y / 4), math.round(r.Size.Z / 4) }
+end
+function TR.WriteVoxels(self, r, resolution, materials, occupancy)
+	if resolution ~= 4 then error("Resolution has to equal 4", 2) end
+	local at, n = region(r)
+	if #materials ~= n[1] or #materials[1] ~= n[2] or #materials[1][1] ~= n[3] then error("Dimensions of materials array should match region", 2) end
+	local runs, last, fill, count = {}, nil, nil, 0
+	for y = 1, n[2] do for z = 1, n[3] do for x = 1, n[1] do
+		local m, o = materials[x][y][z], occupancy[x][y][z]
+		if m == last and o == fill then count += 1 else
+			if last then table.insert(runs, { last.Name, fill, count }) end
+			last, fill, count = m, o, 1
+		end
+	end end end
+	table.insert(runs, { last.Name, fill, count })
+	terrain(self, { k = "voxels", at = at, n = n, runs = runs })
+end
+function TR.ReadVoxels(self, r, resolution)
+	if resolution ~= 4 then error("Resolution has to equal 4", 2) end
+	local at, n = region(r)
+	local flat = ask("voxels", { at = at, n = n })
+	local materials, occupancy, i = {}, {}, 1
+	for x = 1, n[1] do materials[x], occupancy[x] = {}, {} for y = 1, n[2] do materials[x][y], occupancy[x][y] = {}, {} end end
+	materials.Size, occupancy.Size = vec(n[1], n[2], n[3]), vec(n[1], n[2], n[3])
+	for y = 1, n[2] do for z = 1, n[3] do for x = 1, n[1] do
+		materials[x][y][z], occupancy[x][y][z] = rt.Enum.Material[flat[i]], flat[i + 1]
+		i += 2
+	end end end
+	return materials, occupancy
+end
+function TR.WorldToCell(_, p) return vec(p.X // 4, p.Y // 4, p.Z // 4) end
+function TR.CellCenterToWorld(_, x, y, z) return vec(x * 4 + 2, y * 4 + 2, z * 4 + 2) end
 function TR.Clear(self) terrain(self, { k = "clear" }) end
 
 -- ------------------------------------------------------------------ humanoids
@@ -808,7 +845,7 @@ local PT = on(M, "Path")
 function PT.ComputeAsync(self, a, b)
 	local r = get(self)
 	rt.wait(0)
-	local res = host.sync("path", { a = { a.X, a.Y, a.Z }, b = { b.X, b.Y, b.Z }, radius = r.agent.AgentRadius or 2, height = r.agent.AgentHeight or 5, jump = r.agent.AgentCanJump ~= false })
+	local res = ask("path", { a = { a.X, a.Y, a.Z }, b = { b.X, b.Y, b.Z }, radius = r.agent.AgentRadius or 2, height = r.agent.AgentHeight or 5, jump = r.agent.AgentCanJump ~= false })
 	r.points = {}
 	for i, p in res.points or {} do r.points[i] = T.PathWaypoint.new(vec(p[1], p[2], p[3]), p[4] and rt.Enum.PathWaypointAction.Jump or rt.Enum.PathWaypointAction.Walk) end
 	r.status = #r.points > 0 and "Success" or "NoPath"

@@ -231,3 +231,8 @@ for (const c of classes) {
   if (m.length || e.length) members[c.name] = [m, e];
 }
 writeFileSync(join(root, 'src/preview/members.json'), JSON.stringify(members));
+
+// ---------------------------------------------------------------- property groups for the Properties panel
+const groups = {};
+for (const c of classes) for (const p of c.properties ?? []) if (p.category) ((groups[c.name] ??= {})[p.category] ??= []).push(short(p.name));
+writeFileSync(join(root, 'src/scene/reflection/groups.json'), JSON.stringify(groups));

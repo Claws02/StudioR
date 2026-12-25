@@ -172,6 +172,7 @@ export class Physics {
   /** Builds bodies for everything that changed. */
   rebuild() {
     if (this.dirty.size) {
+      this.stale = true;
       const todo = new Set(this.dirty);
       this.dirty.clear();
       const velocity = new Map<string, [Vec3, Vec3]>();
@@ -196,6 +197,15 @@ export class Physics {
     }
     for (const id of this.dirtyConstraints) this.buildConstraint(id);
     this.dirtyConstraints.clear();
+  }
+  private stale = true;
+  /** Makes new and moved shapes visible to queries without letting time pass. */
+  refresh() {
+    this.rebuild();
+    if (!this.stale) return;
+    this.stale = false;
+    this.world.timestep = 0;
+    this.world.step(this.events);
   }
   /** The character a root part belongs to: a model holding both a Humanoid and a HumanoidRootPart. */
   private humanoidFor(part: string) {
@@ -316,6 +326,7 @@ export class Physics {
 
   /** A script put a part somewhere. */
   private teleportPart(id: string) {
+    this.stale = true;
     const ch = this.limbOf.get(id);
     if (ch) {
       if (id !== ch.root) return;
@@ -468,6 +479,7 @@ export class Physics {
   hasGroup(a: string) { return this.groups.includes(a); }
 
   setTerrain(id: string, meshes: { vertices: Float32Array; indices: Uint32Array }[]) {
+    this.stale = true;
     for (const c of this.terrain) { this.owner.delete(c.handle); this.world.removeCollider(c, false); }
     this.terrain = meshes.filter((m) => m.indices.length).map((m) => {
       const c = this.world.createCollider(RAPIER.ColliderDesc.trimesh(m.vertices, m.indices).setFriction(0.5).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS));
@@ -574,6 +586,7 @@ export class Physics {
       c.body.setNextKinematicRotation(M.toQuat(M.yaw([0, 0, 0], c.facing)));
     }
     this.world.step(this.events);
+    this.stale = false;
     const move: StepResult['move'] = [];
     const send = (id: string, cf: CF, vel: Vec3) => {
       const r = [...cf.map((x) => Math.round(x * 1e4) / 1e4), ...vel.map((x) => Math.round(x * 100) / 100)];

@@ -3,7 +3,7 @@ import { classExists, defaultValue, enumItems, enumNames, isCreatable, isService
 import { type LiveNode, LiveTree } from '@/scene/tree';
 import { BRICK_COLORS } from '@/scene/values/tables';
 import { type CFrameArray, type Props, pv, type Vec3 } from '@/scene/values/types';
-import { Voxels } from '@/scene/terrain/voxels';
+import { materialIndex, TERRAIN_MATERIALS, Voxels } from '@/scene/terrain/voxels';
 import { meshVoxels } from '@/scene/terrain/mesh';
 import * as M from '@/shared/cframe';
 import members from './members.json';
@@ -38,6 +38,7 @@ const SERVICES = [
 ];
 const HIDDEN = new Set(['ServerScriptService', 'ServerStorage']);
 const CLIENT_OWNED = new Set(['WalkSpeed', 'JumpPower', 'JumpHeight', 'UseJumpPower', 'AutoRotate', 'PlatformStand', 'HipHeight', 'MaxSlopeAngle']);
+const WORLD_OPS = new Set(['ray', 'box', 'ball', 'overlap', 'voxels', 'path']);
 export const STEP = 1 / 60;
 
 const classCache = new Map<string, unknown>();
@@ -396,8 +397,12 @@ export class PlaySession {
     else if (o.k === 'ball') this.voxels.fillBall(o.p as Vec3, o.r!, m);
     else if (o.k === 'cyl') this.voxels.fillCylinder(o.c as CFrameArray, o.h!, o.r!, m);
     else if (o.k === 'wedge') this.voxels.fillWedge(o.c as CFrameArray, o.s as Vec3, m);
-    else this.voxels.clear();
-    if (!this.terrainDirty) { this.terrainDirty = true; this.mail.push(() => { this.terrainDirty = false; this.remeshTerrain(); }); }
+    else if (o.k === 'voxels') {
+      const [ax, ay, az] = o.at!, [nx, , nz] = o.n!;
+      let i = 0;
+      for (const [name, fill, count] of o.runs!) { const mat = materialIndex(name); for (let k = 0; k < count; k++, i++) this.voxels.set(ax + (i % nx), ay + Math.floor(i / (nx * nz)), az + (Math.floor(i / nx) % nz), mat, Math.round(fill * 255)); }
+    } else this.voxels.clear();
+    if (!this.terrainDirty) { this.terrainDirty = true; this.mail.push(() => { if (this.terrainDirty) { this.terrainDirty = false; this.remeshTerrain(); } }); }
   }
   private remeshTerrain() {
     this.terrainVersion++;
@@ -407,6 +412,7 @@ export class PlaySession {
   // ------------------------------------------------------------ questions scripts ask mid-line
   private sync(server: boolean, op: string, v: unknown): unknown {
     const q = v as Record<string, unknown> & QueryFilter;
+    if (server && WORLD_OPS.has(op)) this.catchUp();
     switch (op) {
       case 'class': return classInfo(v as string);
       case 'isService': return isService(v as string);
@@ -418,6 +424,11 @@ export class PlaySession {
       case 'group': return this.physics.groupsCollide((v as string[])[0]!, (v as string[])[1]!);
       case 'groupKnown': return this.physics.hasGroup(v as string);
       case 'store': return server ? this.store(q as unknown as StoreCall) : {};
+      case 'voxels': {
+        const [ax, ay, az] = q.at as Vec3, [nx, ny, nz] = q.n as Vec3, out: (string | number)[] = [];
+        for (let y = 0; y < ny; y++) for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) { const [m2, occ] = this.voxels.get(ax + x, ay + y, az + z); out.push(TERRAIN_MATERIALS[m2]!, occ / 255); }
+        return out;
+      }
       case 'view': return this.host.view?.size() ?? [1024, 768];
       case 'gui': return this.host.view?.gui(v as string) ?? [0, 0, 100, 100];
       case 'project': return this.host.view?.project(v as Vec3) ?? [0, 0, 0, false];
@@ -429,6 +440,13 @@ export class PlaySession {
       }
       default: return null;
     }
+  }
+  /** Applies what the server script has done so far this frame, so its next question sees it. */
+  private catchUp() {
+    this.fromServer();
+    if (this.terrainDirty) { this.terrainDirty = false; this.remeshTerrain(); }
+    this.pushPhysics();
+    this.physics.refresh();
   }
   private store(q: StoreCall) {
     const s = this.host.store, at = `${q.name}/${q.key ?? ''}`;
