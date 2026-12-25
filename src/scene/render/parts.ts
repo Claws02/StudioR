@@ -153,7 +153,9 @@ export class PartsView {
     const glass = mat === 1568 || mat === 1584;
     const a = mat === 1568 ? alpha * 0.55 : alpha;
     const see = glass || alpha < 0.996;
-    const { shape, scale, offset, uniform } = shapeOf(tree, n);
+    const { shape: base, scale, offset, uniform } = shapeOf(tree, n);
+    const sz = tree.prop(n.id, 'Size')?.v as Vec3 | undefined, small = sz !== undefined && !scale && Math.min(sz[1], sz[2]) < 3;
+    const shape = small && base === 'ball' ? 'ballS' : small && base === 'cylinder' ? 'cylinderS' : base;
     const shadow = tree.prop(n.id, 'CastShadow')?.v !== false;
     const key = `${shape}|${see ? 1 : 0}|${shadow ? 1 : 0}`;
     let s = this.slots.get(n.id);

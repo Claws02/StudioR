@@ -67,7 +67,7 @@ void main(){ float f = clamp(1.0 - length(vP.xz - cameraPosition.xz) / (uStep * 
       this.dirty = true;
     }), ed.subscribe(() => { this.dirty = true; }));
     ed.lookPoint = () => this.lookPoint();
-    ed.focusView = (ids) => this.focus(ids);
+    ed.focusView = (ids, distance) => this.focus(ids, distance);
     this.listen();
     this.loop();
   }
@@ -137,11 +137,11 @@ void main(){ float f = clamp(1.0 - length(vP.xz - cameraPosition.xz) / (uStep * 
     if (name === 'home') { this.yaw = 0.7; this.pitch = 0.5; } else [this.yaw, this.pitch] = name === 'top' ? [0, 1.55] : name === 'front' ? [Math.PI, 0] : [Math.PI / 2, 0];
     this.dirty = true;
   }
-  focus(ids: string[]) {
+  focus(ids: string[], distance = 10) {
     const all = partsUnder(this.ed.doc, ids), free = all.filter((id) => !this.locked(id)), b = boundsOf(this.ed.doc, free.length ? free : all);
     if (!b) return;
     this.target.set(...centre(b));
-    this.dist = Math.max(10, M.len(M.sub(b.hi, b.lo)) * 1.15);
+    this.dist = Math.max(distance, M.len(M.sub(b.hi, b.lo)) * 1.15);
     this.dirty = true;
   }
   /** The spot in the middle of the screen where a new part should land. */

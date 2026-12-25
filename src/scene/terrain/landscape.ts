@@ -35,7 +35,9 @@ export function makeLandscape(v: Voxels, l: Landscape) {
     if (l.kind === 'island' && h < -16) { continue; }
     for (let y = low; y <= cell; y++) {
       const depth = cell - y;
-      let m = depth > 1 ? (depth > 3 ? rock : under) : slope > 0.95 ? rock : top;
+      // Steep ground shows more of its side, so the top layer has to be thicker there.
+      const skin = 1 + Math.ceil(slope * 1.6);
+      let m = depth > skin ? (depth > skin + 2 ? rock : under) : slope > 1.15 ? rock : top;
       if (l.kind === 'island' && h < 5 && depth <= 1) m = sand;
       if (l.kind === 'hills' && h > l.height * 0.62 && depth <= 1 && slope > 0.5) m = rock;
       const fill = y === cell ? Math.max(0.12, (h - y * 4) / 4) : 1;

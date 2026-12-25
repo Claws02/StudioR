@@ -51,7 +51,7 @@ export class Editor {
   private off = () => {};
   /** Set by the viewport, so commands can place things where the person is looking. */
   lookPoint: () => Vec3 = () => [0, 0, 0];
-  focusView: (ids: string[]) => void = () => {};
+  focusView: (ids: string[], distance?: number) => void = () => {};
 
   constructor() { this.attach(); }
   private attach() {

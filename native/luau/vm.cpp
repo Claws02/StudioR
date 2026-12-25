@@ -466,6 +466,10 @@ static void interrupt(lua_State* L, int gc)
 {
     if (gc >= 0)
         return;
+    // Reading the clock costs more than the loop iteration it guards, so look only now and then.
+    static unsigned ticks = 0;
+    if (++ticks & 127)
+        return;
     Vm* vm = vmOf(L);
     if (vm && vm->deadline > 0 && nowMs() > vm->deadline)
     {

@@ -3,7 +3,7 @@ import type { Tree } from '../tree';
 import type { Node } from '../doc';
 
 /** Unit-size shapes: every part is one of these, stretched to its Size. */
-export type Shape = 'block' | 'ball' | 'cylinder' | 'wedge' | 'corner' | 'truss' | 'head' | 'capsule' | 'cone';
+export type Shape = 'block' | 'ball' | 'cylinder' | 'wedge' | 'corner' | 'truss' | 'head' | 'capsule' | 'cone' | 'ballS' | 'cylinderS';
 
 function solid(faces: number[][][]): THREE.BufferGeometry {
   const pos: number[] = [], nor: number[] = [];
@@ -47,6 +47,9 @@ const make: Record<Shape, () => THREE.BufferGeometry> = {
   block: () => new THREE.BoxGeometry(1, 1, 1),
   ball: () => new THREE.SphereGeometry(0.5, 28, 18),
   cylinder: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 28).rotateZ(-Math.PI / 2),
+  // Berries, buttons and posts do not need a hundred sides.
+  ballS: () => new THREE.SphereGeometry(0.5, 12, 8),
+  cylinderS: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 12).rotateZ(-Math.PI / 2),
   wedge, corner, truss,
   head: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 24, 1),
   capsule: () => new THREE.CapsuleGeometry(0.25, 0.5, 6, 20),

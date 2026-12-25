@@ -47,14 +47,14 @@ export function PlayView() {
     player.current?.setStick(x / l, -y / l);
   };
   const errors = editor.output.filter((l) => l.level === 'error').length;
-  return <div className="fixed inset-0 z-40 bg-black" role="application" aria-label="Play-test">
+  return <div data-theme="dark" className="fixed inset-0 z-40 bg-black text-ink" role="application" aria-label="Play-test">
     <canvas ref={canvas} tabIndex={0} className="size-full outline-none" aria-label="Game. WASD to walk, Space to jump, drag to look." />
     <div ref={overlay} className="pointer-events-none absolute inset-0 z-10" />
     <div className="absolute top-[max(8px,env(safe-area-inset-top))] left-2 z-20 flex items-center gap-2">
       <button type="button" className="btn glass !bg-bad !text-black" onClick={() => editor.set({ playing: false })}><Square size={16} fill="currentColor" />Stop</button>
       <IconButton label="Output" on={log} className="glass" onClick={() => setLog(!log)}><Terminal size={18} />{errors > 0 && <span className="rounded bg-bad px-1 text-[11px] font-bold text-black">{errors}</span>}</IconButton>
-      <span className="glass hidden px-2 py-1 text-[12px] text-muted md:inline">Browser preview, close to Roblox but not the real engine{hud ? ` · ${hud.fps} fps` : ''}</span>
     </div>
+    <p className="pointer-events-none absolute inset-x-0 bottom-0 z-10 pb-0.5 text-center text-[11px] text-white/80 [text-shadow:0_1px_2px_#000]">StudioR preview, close to Roblox but not the real engine{hud ? ` · ${hud.fps} fps` : ''}</p>
     {!hud && !err && <p className="absolute inset-0 grid place-items-center text-white">Starting the game…</p>}
     {err && <div className="absolute inset-0 z-30 grid place-items-center bg-bg p-6"><p>The preview could not start: {err}</p></div>}
     {hud && <>
@@ -64,7 +64,7 @@ export function PlayView() {
       {hud.notice && <div className="glass rise absolute right-2 bottom-28 z-20 max-w-72 p-3"><b>{hud.notice.title}</b><p>{hud.notice.text}</p></div>}
       {hud.prompt && <button type="button" className="glass absolute bottom-32 left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 overflow-hidden px-4 py-2.5" onPointerDown={() => player.current?.hold(hud.prompt!.id)} onPointerUp={() => player.current?.release()} onPointerLeave={() => player.current?.release()}>
         <i className="absolute inset-y-0 left-0 bg-primary/40" style={{ width: `${hud.prompt.hold * 100}%` }} /><kbd className="relative rounded border border-current px-2 font-mono">{touch ? 'Hold' : 'E'}</kbd><span className="relative text-left"><small className="block text-muted">{hud.prompt.object}</small>{hud.prompt.action}</span></button>}
-      {hud.tools.length > 0 && <div className="absolute bottom-2 left-1/2 z-20 flex -translate-x-1/2 gap-1">{hud.tools.map((t, i) => <button key={t.id} type="button" aria-pressed={t.on} className="btn glass !size-14 !flex-col !gap-0 !p-1 text-[11px]" onClick={() => player.current?.equip(t.id)}><small className="text-muted">{i + 1}</small><span className="w-full truncate">{t.name}</span></button>)}</div>}
+      {hud.tools.length > 0 && <div className="absolute bottom-5 left-1/2 z-20 flex -translate-x-1/2 gap-1">{hud.tools.map((t, i) => <button key={t.id} type="button" aria-pressed={t.on} className="btn glass !size-14 !flex-col !gap-0 !p-1 text-[11px]" onClick={() => player.current?.equip(t.id)}><small className="text-muted">{i + 1}</small><span className="w-full truncate">{t.name}</span></button>)}</div>}
       {hud.buttons.length > 0 && <div className="absolute right-3 bottom-32 z-20 grid gap-2">{hud.buttons.map((b) => <button key={b.name} type="button" className="glass size-16 rounded-full text-[12px]" onPointerDown={() => player.current?.action(b.name, 'Begin')} onPointerUp={() => player.current?.action(b.name, 'End')}>{b.title}</button>)}</div>}
       {touch && <>
         <div className="absolute bottom-6 left-4 z-20 size-36 touch-none rounded-full bg-white/10 shadow-[inset_0_0_0_2px_#fff5]" aria-label="Move" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); pad(e); }} onPointerMove={(e) => { if (knob) pad(e); }} onPointerUp={() => { setKnob(null); player.current?.setStick(0, 0); }} onPointerCancel={() => { setKnob(null); player.current?.setStick(0, 0); }}><i className="absolute top-1/2 left-1/2 size-14 rounded-full bg-white/50" style={{ transform: `translate(calc(-50% + ${(knob?.[0] ?? 0) * 46}px), calc(-50% + ${(knob?.[1] ?? 0) * 46}px))` }} /></div>

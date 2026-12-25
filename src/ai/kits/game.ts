@@ -111,10 +111,10 @@ export function addHud(doc: SceneDoc, d: GameDesign): string {
   const label = (parent: string, name: string, text: string, size: ReturnType<typeof udim2>, at: ReturnType<typeof udim2>, extra: Props = {}, cls = 'TextLabel') => doc.create(cls, parent, { name, props: { Size: size, Position: at, Text: pv('string', text), TextColor3: LIGHT, BackgroundColor3: DARK, BackgroundTransparency: pv('float', 1), BorderSizePixel: pv('int', 0), TextScaled: pv('bool', true), FontFace: font, ...extra } });
   const limit = (id: string, max: number) => doc.create('UITextSizeConstraint', id, { props: { MaxTextSize: pv('int', max), MinTextSize: pv('int', 9) } });
   if (d.genre === 'survival') {
-    const bars = doc.create('Frame', gui, { name: 'Bars', props: { Size: udim2(0, 200, 0, 48), Position: udim2(0, 16, 1, -16), AnchorPoint: pv('Vector2', [0, 1]), BackgroundTransparency: pv('float', 1) } });
-    doc.create('UIListLayout', bars, { props: { Padding: pv('UDim', [0, 6]), SortOrder: pv('token', 2) } });
+    const bars = doc.create('Frame', gui, { name: 'Bars', props: { Size: udim2(0, 320, 0, 18), Position: udim2(0.5, 0, 0, 46), AnchorPoint: pv('Vector2', [0.5, 0]), BackgroundTransparency: pv('float', 1) } });
+    doc.create('UIListLayout', bars, { props: { Padding: pv('UDim', [0, 8]), SortOrder: pv('token', 2), FillDirection: pv('token', 0), HorizontalAlignment: pv('token', 0) } });
     ([['Health', [92, 200, 110]], ...(d.hunger ? [['Hunger', [240, 160, 62]]] : [])] as [string, Vec3][]).forEach(([n, c], i) => {
-      const b = doc.create('Frame', bars, { name: n, props: { Size: udim2(1, 0, 0, 20), BackgroundColor3: DARK, BackgroundTransparency: pv('float', 0.25), BorderSizePixel: pv('int', 0), LayoutOrder: pv('int', i) } }); round(b, 0.5);
+      const b = doc.create('Frame', bars, { name: n, props: { Size: udim2(0.5, -4, 1, 0), BackgroundColor3: DARK, BackgroundTransparency: pv('float', 0.25), BorderSizePixel: pv('int', 0), LayoutOrder: pv('int', i) } }); round(b, 0.5);
       const f = doc.create('Frame', b, { name: 'Fill', props: { Size: udim2(1, 0, 1, 0), BackgroundColor3: col(c), BorderSizePixel: pv('int', 0) } }); round(f, 0.5);
       limit(label(b, 'Title', n, udim2(1, -12, 1, -4), udim2(0, 6, 0, 2), { TextXAlignment: pv('token', 0), TextStrokeTransparency: pv('float', 0.6) }), 13);
     });

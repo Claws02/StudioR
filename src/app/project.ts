@@ -54,7 +54,7 @@ async function show(doc: SceneDoc, p: ProjectInfo) {
   dirtySince = 0;
   setState('saved');
   await kv.set('last', p.id).catch(() => {});
-  setTimeout(() => editor.focusView([doc.service('Workspace')!.id]), 0);
+  setTimeout(() => editor.focusView([doc.service('Workspace')!.id], 42), 0);
   viewport?.setView('home');
 }
 export async function createProject(doc: SceneDoc): Promise<void> {

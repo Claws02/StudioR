@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { ChevronDown, Code, FolderTree, Menu, Mountain, Play, Plus, Redo2, SlidersHorizontal, Terminal, Undo2 } from 'lucide-react';
+import { ChevronDown, Code, FolderTree, Menu, Mountain, Play, Plus, Redo2, SlidersHorizontal, Sparkles, Terminal, Undo2 } from 'lucide-react';
 import { editor, type PanelName, useEditorVersion } from '@/editor/editor';
 import { Explorer } from '@/components/Explorer';
 import { Insert } from '@/components/Insert';
@@ -14,14 +14,15 @@ import { shortcuts } from './shortcuts';
 
 const ScriptEditor = lazy(() => import('@/components/ScriptEditor').then((m) => ({ default: m.ScriptEditor })));
 const PlayView = lazy(() => import('@/components/PlayView').then((m) => ({ default: m.PlayView })));
+const Assistant = lazy(() => import('@/components/Assistant').then((m) => ({ default: m.Assistant })));
 const Docs = lazy(() => import('@/components/Docs').then((m) => ({ default: m.Docs })));
 
 const TITLES: Partial<Record<NonNullable<PanelName>, string>> = { explorer: 'Explorer', properties: 'Properties', insert: 'Insert', terrain: 'Terrain', output: 'Output', docs: 'API reference', ai: 'Assistant', publish: 'Publish' };
 const SAVE = { saved: 'Saved on this device', saving: 'Saving…', dirty: 'Unsaved changes', failed: 'Not saved' };
 
-function Panel({ name }: { name: NonNullable<PanelName> }) {
+function Panel({ name, play }: { name: NonNullable<PanelName>; play: () => void }) {
   return <Suspense fallback={<p className="p-4 text-muted">Loading…</p>}>
-    {name === 'explorer' ? <Explorer onInsert={() => editor.set({ panel: 'insert' })} /> : name === 'properties' ? <Properties /> : name === 'insert' ? <Insert /> : name === 'terrain' ? <TerrainPanel /> : name === 'output' ? <Output /> : name === 'docs' ? <Docs /> : null}
+    {name === 'explorer' ? <Explorer onInsert={() => editor.set({ panel: 'insert' })} /> : name === 'properties' ? <Properties /> : name === 'insert' ? <Insert /> : name === 'terrain' ? <TerrainPanel /> : name === 'output' ? <Output /> : name === 'docs' ? <Docs /> : name === 'ai' ? <Assistant play={play} /> : null}
   </Suspense>;
 }
 
@@ -56,11 +57,11 @@ export function App() {
         {code && <div className="min-h-0 min-w-0 flex-[1.15] border-l border-line"><Suspense fallback={<p className="p-4 text-muted">Loading the code editor…</p>}><ScriptEditor onClose={() => setSplit(false)} /></Suspense></div>}
       </div>
       {wide ? <aside aria-label={TITLES[side]} className="flex w-[318px] shrink-0 flex-col border-l border-line bg-surface">
-        <nav className="flex border-b border-line" aria-label="Panels">{tab('properties', SlidersHorizontal, 'Properties')}{tab('insert', Plus, 'Insert')}{tab('terrain', Mountain, 'Terrain')}{tab('output', Terminal, bad ? `Output ${bad}` : 'Output')}</nav>
-        <Panel name={side} />
-      </aside> : editor.panel && <aside aria-label={TITLES[editor.panel]} className={`card rise absolute z-20 flex flex-col ${editor.panel === 'explorer' ? 'inset-y-2 left-2 w-[min(320px,82%)]' : 'right-2 bottom-2 max-h-[62%] min-h-[46%] w-[min(400px,calc(100%-16px))]'}`}><PanelHead title={TITLES[editor.panel]} onClose={() => editor.set({ panel: null })} /><Panel name={editor.panel} /></aside>}
+        <nav className="flex border-b border-line" aria-label="Panels">{tab('ai', Sparkles, 'Assistant')}{tab('properties', SlidersHorizontal, 'Properties')}{tab('insert', Plus, 'Insert')}{tab('terrain', Mountain, 'Terrain')}{tab('output', Terminal, bad ? `Output ${bad}` : 'Output')}</nav>
+        <Panel name={side} play={() => void play()} />
+      </aside> : editor.panel && <aside aria-label={TITLES[editor.panel]} className={`card rise absolute z-20 flex flex-col ${editor.panel === 'explorer' ? 'inset-y-2 left-2 w-[min(320px,82%)]' : 'right-2 bottom-2 max-h-[62%] min-h-[46%] w-[min(400px,calc(100%-16px))]'}`}><PanelHead title={TITLES[editor.panel]} onClose={() => editor.set({ panel: null })} /><Panel name={editor.panel} play={() => void play()} /></aside>}
     </main>
-    {!wide && <nav className="flex shrink-0 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]" aria-label="Panels">{tab('explorer', FolderTree, 'Explorer')}{tab('insert', Plus, 'Insert')}{tab('properties', SlidersHorizontal, 'Properties')}{tab('terrain', Mountain, 'Terrain')}{tab('output', Terminal, 'Output')}</nav>}
+    {!wide && <nav className="flex shrink-0 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]" aria-label="Panels">{tab('ai', Sparkles, 'Assistant')}{tab('explorer', FolderTree, 'Explorer')}{tab('insert', Plus, 'Insert')}{tab('properties', SlidersHorizontal, 'Properties')}{tab('terrain', Mountain, 'Terrain')}{tab('output', Terminal, 'Output')}</nav>}
 
     {editor.playing && <Suspense fallback={null}><PlayView /></Suspense>}
     {menu && <ProjectMenu tab={menu} onClose={() => setMenu(null)} />}
