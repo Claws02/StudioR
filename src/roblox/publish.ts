@@ -1,6 +1,6 @@
-import type { SceneDoc } from '@/scene/doc';
+import type { Node, SceneDoc } from '@/scene/doc';
 import { SceneDoc as Doc } from '@/scene/doc';
-import { exportPlace } from '@/scene/serialization';
+import { exportModel, exportPlace } from '@/scene/serialization';
 import { prepareForRoblox } from '@/scene/serialization/prepare';
 import { type PropValue, pv } from '@/scene/values/types';
 import type { StoredAsset } from '@/storage/db';
@@ -13,13 +13,20 @@ export function localPictures(doc: SceneDoc, all: StoredAsset[]): StoredAsset[] 
   for (const n of doc.all()) for (const v of Object.values(n.props)) { const u = uriOf(v); if (u?.startsWith(LOCAL)) used.add(u.slice(LOCAL.length)); }
   return all.filter((a) => used.has(a.id));
 }
+export const CLIP = 'studior://clip/';
+/** Clips that an Animation object points at by name. Only those need a copy on Roblox; Clips.play reads the rest from the game. */
+export function localClips(doc: SceneDoc): Node[] {
+  const used = new Set([...doc.all()].filter((n) => n.cls === 'Animation').map((n) => uriOf(n.props.AnimationId ?? pv('string', ''))).filter((u): u is string => !!u?.startsWith(CLIP)).map((u) => u.slice(CLIP.length)));
+  return [...doc.all()].filter((n) => n.cls === 'KeyframeSequence' && used.has(n.name));
+}
+const print = (b: Uint8Array) => { let h = 0x811c9dc5; for (const x of b) h = Math.imul(h ^ x, 0x01000193); return (h >>> 0).toString(16); };
 const uriOf = (v: PropValue) => (v.t === 'ContentId' ? v.v : v.t === 'Content' && v.v && 'uri' in v.v ? v.v.uri : null);
 
 export interface PublishStep { title: string; state: 'waiting' | 'working' | 'done' | 'failed'; note: string }
 export interface PublishResult extends UploadResult { bytes: number; notes: string[]; pictures: number }
 /** Uploads what Roblox lacks, writes the place file, sends it and waits until Roblox says what happened to it. */
 export async function publishPlace(o: { client: RobloxClient; doc: SceneDoc; assets: StoredAsset[]; user: string; place: string; publish: boolean; onStep(s: PublishStep[]): void; saveAsset(a: StoredAsset): Promise<void>; wait?: (ms: number) => Promise<void>; signal?: AbortSignal }): Promise<PublishResult> {
-  const steps: PublishStep[] = ['Upload pictures', 'Write the place file', 'Send it to Roblox', o.publish ? 'Publish' : 'Save without publishing'].map((title) => ({ title, state: 'waiting', note: '' })), show = () => o.onStep(steps.map((s) => ({ ...s })));
+  const steps: PublishStep[] = ['Upload pictures and animations', 'Write the place file', 'Send it to Roblox', o.publish ? 'Publish' : 'Save without publishing'].map((title) => ({ title, state: 'waiting', note: '' })), show = () => o.onStep(steps.map((s) => ({ ...s })));
   const run = async <T>(i: number, fn: () => Promise<[T, string]>): Promise<T> => { const s = steps[i]!; s.state = 'working'; show(); try { const [v, note] = await fn(); s.state = 'done'; s.note = note; show(); return v; } catch (e) { s.state = 'failed'; s.note = e instanceof Error ? e.message : String(e); show(); throw e; } };
   const ids = new Map<string, string>();
   const count = await run(0, async () => {
@@ -30,7 +37,15 @@ export async function publishPlace(o: { client: RobloxClient; doc: SceneDoc; ass
       if (!id) { const r = await o.client.finish(await o.client.uploadImage(o.user, a.name, new Blob([a.data as BlobPart], { type: a.type })), o.wait, o.signal); if (!r.assetId) throw new Error(`Roblox took "${a.name}" but gave no id for it`); id = r.assetId; sent++; await o.saveAsset({ ...a, robloxId: id }); }
       ids.set(LOCAL + a.id, `rbxassetid://${id}`);
     }
-    return [sent, list.length ? `${sent} new, ${list.length - sent} already there. Roblox reviews pictures before others see them` : 'None needed'];
+    const clips = localClips(o.doc);
+    for (const c of clips) {
+      const file = exportModel(o.doc, [c.id], 'rbxl').bytes, mark = print(new TextEncoder().encode(JSON.stringify([...o.doc.walk(c.id)].map((n) => [n.name, n.props]))));
+      let id = c.attrs.AssetMark?.v === mark ? String(c.attrs.AssetId?.v ?? '') : '';
+      if (!id) { const r = await o.client.finish(await o.client.uploadAnimation(o.user, c.name, new Blob([file as BlobPart])), o.wait, o.signal); if (!r.assetId) throw new Error(`Roblox took the animation "${c.name}" but gave no id for it`); id = r.assetId; sent++; o.doc.transact('Animation uploaded', () => o.doc.setAttrs(c.id, { AssetId: pv('string', id), AssetMark: pv('string', mark) })); }
+      ids.set(CLIP + c.name, `rbxassetid://${id}`);
+    }
+    const all = list.length + clips.length;
+    return [sent, all ? `${sent} new, ${all - sent} already there. Roblox reviews uploads before others see them` : 'None needed'];
   });
   const file = await run(1, async () => {
     const copy = new Doc();

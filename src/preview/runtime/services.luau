@@ -343,24 +343,86 @@ function HM.UnequipTools(self) rt.unequip(get(self).parent) end
 function HM.AddAccessory(self, a) rt.setParent(get(a), get(self).parent) end
 function HM.GetAccessories(self) local o = {} for _, c in get(self).parent.kids do if c.cls == "Accessory" then table.insert(o, c.ud) end end return o end
 function HM.ApplyDescription() rt.once("desc", "Avatar clothing and body changes need Roblox's servers, so ApplyDescription does nothing in the preview.") end
-function HM.GetPlayingAnimationTracks() return {} end
+-- Animations. Roblox downloads a clip by its id. The preview uses the KeyframeSequence in the game that has the same id in its
+-- AssetId attribute, or one registered from a script, and says so when there is neither.
+local running, registered = {}, {}
+local function clipFor(id)
+	if registered[id] then return registered[id] end
+	local want, name, found = string.match(id or "", "^rbxassetid://(%d+)$") or string.match(id or "", "id=(%d+)"), string.match(id or "", "^studior://clip/(.+)$"), nil
+	rt.eachDown(rt.game, function(d) if d.cls == "KeyframeSequence" and (name and d.name == name or want and tostring(d.attrs.AssetId or "") == want) then found = d end end)
+	return found
+end
+local function modelOf(r) while r and r.cls ~= "Model" do r = r.parent end return r end
+local function send(r, k, fade)
+	if r.clip and r.model then rt.emit({ op = "track", id = r.id, k = k, model = r.model.id, clip = r.clip.id, at = r.at, loop = r.looped, weight = r.weight, fade = fade or 0.1, priority = r.priority }) end
+end
 local function track(self, anim)
-	rt.once("anim", "Animations load from Roblox's servers. In the preview, tracks report playing but nothing moves.")
 	local t = rt.create("AnimationTrack", "Animation")
-	t.anim = anim
+	local a = get(anim)
+	t.name, t.anim, t.model, t.at, t.speed, t.weight, t.marks, t.length = a.name, anim, modelOf(get(self)), 0, 1, 1, {}, 0
+	t.clip = clipFor(a.props.AnimationId)
+	t.looped, t.priority = false, 2
+	if t.clip then
+		t.looped = read(t.clip, "Loop") ~= false
+		t.priority = (read(t.clip, "Priority") or { Value = 2 }).Value
+		for _, k in t.clip.kids do if k.cls == "Keyframe" then
+			local at = read(k, "Time") or 0
+			t.length = math.max(t.length, at)
+			table.insert(t.marks, { at = at, name = k.name, kids = k.kids })
+		end end
+		table.sort(t.marks, function(x, y) return x.at < y.at end)
+	else
+		rt.once("anim", "An animation that is stored on Roblox has nothing to show here. Make one with the Animate tool, or test in Roblox.")
+	end
 	return t.ud
 end
 HM.LoadAnimation = track
 on(M, "Animator").LoadAnimation = track
-events("Stopped", "Ended", "KeyframeReached")
-local TK = on(M, "AnimationTrack")
-function TK.Play(self) get(self).playing = true end
-function TK.Stop(self) local r = get(self) if r.playing then r.playing = false fire(r, "Stopped") fire(r, "Ended") end end
-function TK.AdjustSpeed() end
-function TK.AdjustWeight() end
+local function playing(self) local m, o = modelOf(get(self)), {} for r in running do if r.model == m then table.insert(o, r.ud) end end return o end
+HM.GetPlayingAnimationTracks = playing
+on(M, "Animator").GetPlayingAnimationTracks = playing
+events("Stopped", "Ended", "DidLoop", "KeyframeReached")
+local TK, tkG, tkS = on(M, "AnimationTrack"), on(G, "AnimationTrack"), on(S, "AnimationTrack")
+function TK.Play(self, fade, weight, speed) local r = get(self) r.at, r.weight, r.speed = 0, weight or 1, speed or 1 running[r] = true send(r, "play", fade) end
+local function stop(r, fade) if running[r] then running[r] = nil send(r, "stop", fade) fire(r, "Stopped") fire(r, "Ended") end end
+function TK.Stop(self, fade) stop(get(self), fade) end
+function TK.AdjustSpeed(self, v) get(self).speed = v or 1 end
+function TK.AdjustWeight(self, v) local r = get(self) r.weight = v or 1 end
+function TK.GetTimeOfKeyframe(self, n) for _, k in get(self).marks do if k.name == n then return k.at end end error("Could not find a keyframe by that name!", 2) end
 function TK.GetMarkerReachedSignal(self, n) return signalOf(get(self), "marker" .. n) end
-on(G, "AnimationTrack").IsPlaying = function(r) return r.playing == true end
-on(G, "AnimationTrack").Length = function() return 1 end
+function tkG.IsPlaying(r) return running[r] == true end
+function tkG.Length(r) return r.length end
+function tkG.Speed(r) return r.speed end
+function tkG.WeightCurrent(r) return r.weight end
+function tkG.WeightTarget(r) return r.weight end
+function tkG.Animation(r) return r.anim end
+function tkG.TimePosition(r) return r.at end
+function tkS.TimePosition(r, v) r.at = v end
+function tkG.Looped(r) return r.looped end
+function tkS.Looped(r, v) r.looped = v end
+function tkG.Priority(r) return rt.Enum.AnimationPriority:FromValue(r.priority) end
+function tkS.Priority(r, v) r.priority = v.Value end
+function rt.stepTracks(dt)
+	for r in running do
+		local from = r.at
+		r.at += dt * r.speed
+		if r.length > 0 or not r.clip then
+			for _, k in r.marks do if k.at > from and k.at <= r.at or from == 0 and k.at == 0 then
+				fire(r, "KeyframeReached", k.name)
+				for _, m in k.kids do if m.cls == "KeyframeMarker" then rt.fire(signalOf(r, "marker" .. m.name), read(m, "Value")) end end
+			end end
+			if r.at >= r.length then if r.looped and r.clip then r.at %= r.length fire(r, "DidLoop") else r.at = r.length stop(r) continue end end
+		end
+		send(r, "set")
+	end
+end
+for _, c in { "Motor6D", "AnimationConstraint" } do on(G, c).Transform = function(r) return r.props.Transform or CF.identity end end
+local KP = on(M, "KeyframeSequenceProvider")
+function KP.RegisterKeyframeSequence(_, seq) local id = "studior-temp://" .. get(seq).id registered[id] = get(seq) return id end
+KP.RegisterActiveKeyframeSequence = KP.RegisterKeyframeSequence
+on(M, "KeyframeSequence").GetKeyframes = function(self) return self:GetChildren() end
+on(M, "Keyframe").GetPoses = function(self) return self:GetChildren() end
+on(M, "Pose").GetSubPoses = function(self) return self:GetChildren() end
 
 -- ------------------------------------------------------------------ players and characters
 events("PlayerAdded", "PlayerRemoving", "CharacterAdded", "CharacterRemoving", "CharacterAppearanceLoaded", "Chatted", "Idled")
@@ -398,25 +460,38 @@ function PL.LoadCharacter(self) rt.loadCharacter(get(self)) end
 PL.LoadCharacterAsync = PL.LoadCharacter
 function PL.LoadCharacterWithHumanoidDescription(self) rt.loadCharacter(get(self)) end
 
+local SKIN, SHIRT, LEGS = T.Color3.fromRGB(245, 205, 48), T.Color3.fromRGB(52, 120, 200), T.Color3.fromRGB(60, 70, 90)
+-- The fifteen parts and joints of an R15 character, in the plain blocky build. Avatars and clothing come from Roblox's servers, not from here.
 local BODY = {
-	{ "HumanoidRootPart", vec(2, 2, 1), vec(0, 0, 0), 1 }, { "Torso", vec(2, 2, 1), vec(0, 0, 0), 0 }, { "Head", vec(1.2, 1.2, 1.2), vec(0, 1.6, 0), 0 },
-	{ "Left Arm", vec(1, 2, 1), vec(-1.5, 0, 0), 0 }, { "Right Arm", vec(1, 2, 1), vec(1.5, 0, 0), 0 }, { "Left Leg", vec(1, 2, 1), vec(-0.5, -2, 0), 0 }, { "Right Leg", vec(1, 2, 1), vec(0.5, -2, 0), 0 },
+	{ "HumanoidRootPart", vec(2, 2, 1), vec(0, 0, 0), SHIRT }, { "LowerTorso", vec(2, 0.4, 1), vec(0, -0.8, 0), LEGS }, { "UpperTorso", vec(2, 1.6, 1), vec(0, 0.2, 0), SHIRT }, { "Head", vec(1.2, 1.2, 1.2), vec(0, 1.6, 0), SKIN },
 }
-local SKIN = { Torso = T.Color3.fromRGB(52, 120, 200), Head = T.Color3.fromRGB(245, 205, 48), ["Left Arm"] = T.Color3.fromRGB(245, 205, 48), ["Right Arm"] = T.Color3.fromRGB(245, 205, 48), ["Left Leg"] = T.Color3.fromRGB(60, 70, 90), ["Right Leg"] = T.Color3.fromRGB(60, 70, 90) }
--- Builds the six-limb (R6) character. Avatars, clothing and R15 joints come from Roblox's servers, not from here.
+local JOINTS = { { "Root", "HumanoidRootPart", "LowerTorso", vec(0, -1, 0) }, { "Waist", "LowerTorso", "UpperTorso", vec(0, -0.6, 0) }, { "Neck", "UpperTorso", "Head", vec(0, 1, 0) } }
+for side, x in { Left = -1, Right = 1 } do
+	table.insert(BODY, { side .. "UpperArm", vec(1, 1, 1), vec(1.5 * x, 0.5, 0), SHIRT })
+	table.insert(BODY, { side .. "LowerArm", vec(1, 0.8, 1), vec(1.5 * x, -0.4, 0), SKIN })
+	table.insert(BODY, { side .. "Hand", vec(1, 0.2, 1), vec(1.5 * x, -0.9, 0), SKIN })
+	table.insert(BODY, { side .. "UpperLeg", vec(1, 1, 1), vec(0.5 * x, -1.5, 0), LEGS })
+	table.insert(BODY, { side .. "LowerLeg", vec(1, 0.8, 1), vec(0.5 * x, -2.4, 0), LEGS })
+	table.insert(BODY, { side .. "Foot", vec(1, 0.2, 1), vec(0.5 * x, -2.9, 0), LEGS })
+	table.insert(JOINTS, { side .. "Shoulder", "UpperTorso", side .. "UpperArm", vec(1.5 * x, 0.6, 0) })
+	table.insert(JOINTS, { side .. "Elbow", side .. "UpperArm", side .. "LowerArm", vec(1.5 * x, 0, 0) })
+	table.insert(JOINTS, { side .. "Wrist", side .. "LowerArm", side .. "Hand", vec(1.5 * x, -0.8, 0) })
+	table.insert(JOINTS, { side .. "Hip", "LowerTorso", side .. "UpperLeg", vec(0.5 * x, -1, 0) })
+	table.insert(JOINTS, { side .. "Knee", side .. "UpperLeg", side .. "LowerLeg", vec(0.5 * x, -2, 0) })
+	table.insert(JOINTS, { side .. "Ankle", side .. "LowerLeg", side .. "Foot", vec(0.5 * x, -2.8, 0) })
+end
 function rt.buildCharacter(name, where)
 	local m = rt.create("Model", name)
-	local by = {}
+	local by, spot = {}, {}
 	for _, b in BODY do
-		local p = rt.make("Part", b[1], m, { Size = b[2], CFrame = where + where:VectorToWorldSpace(b[3]), Transparency = b[4], CanCollide = b[1] == "Torso" or b[1] == "Head", Color = SKIN[b[1]], Anchored = false, TopSurface = rt.Enum.SurfaceType.Smooth, BottomSurface = rt.Enum.SurfaceType.Smooth })
-		by[b[1]] = p
+		spot[b[1]] = b[3]
+		by[b[1]] = rt.make("MeshPart", b[1], m, { Size = b[2], CFrame = where + where:VectorToWorldSpace(b[3]), Transparency = b[1] == "HumanoidRootPart" and 1 or 0, CanCollide = b[1] == "UpperTorso" or b[1] == "LowerTorso" or b[1] == "Head", Color = b[4], Anchored = false })
 	end
-	for joint, pair in { RootJoint = { "HumanoidRootPart", "Torso" }, Neck = { "Torso", "Head" }, ["Left Shoulder"] = { "Torso", "Left Arm" }, ["Right Shoulder"] = { "Torso", "Right Arm" }, ["Left Hip"] = { "Torso", "Left Leg" }, ["Right Hip"] = { "Torso", "Right Leg" } } do
-		local a, b = by[pair[1]], by[pair[2]]
-		rt.make("Motor6D", joint, joint == "RootJoint" and a or by.Torso, { Part0 = a.ud, Part1 = b.ud, C0 = cframe(a):Inverse() * cframe(b), C1 = CF.identity })
+	for _, j in JOINTS do
+		rt.make("Motor6D", j[1], by[j[3]], { Part0 = by[j[2]].ud, Part1 = by[j[3]].ud, C0 = CF.new(j[4] - spot[j[2]]), C1 = CF.new(j[4] - spot[j[3]]) })
 	end
 	m.props.PrimaryPart = by.Head.ud
-	local h = rt.make("Humanoid", "Humanoid", m, { RigType = rt.Enum.HumanoidRigType.R6 })
+	local h = rt.make("Humanoid", "Humanoid", m, { RigType = rt.Enum.HumanoidRigType.R15, HipHeight = 2 })
 	rt.make("Animator", "Animator", h)
 	return m, h
 end
@@ -480,7 +555,7 @@ function rt.equip(char, tool)
 	local h, arm = rt.childNamed(tool, "Handle"), rt.childNamed(char, "Right Arm") or rt.childNamed(char, "RightHand")
 	if h and arm then
 		local grip = read(tool, "Grip") or CF.identity
-		local c0 = CF.new(0, -1, 0) * CF.Angles(-math.pi / 2, 0, 0)
+		local c0 = CF.new(0, arm.name == "RightHand" and -0.1 or -1, 0) * CF.Angles(-math.pi / 2, 0, 0)
 		local w = rt.make("Weld", "RightGrip", arm, { Part0 = arm.ud, Part1 = h.ud, C0 = c0, C1 = grip })
 		setCF(h, cframe(arm) * c0 * grip:Inverse())
 		tool.grip = w
@@ -905,6 +980,7 @@ function rt.step(dt)
 	end
 	local r = rt.service("RunService")
 	fire(r, "PreAnimation", dt)
+	rt.stepTracks(dt)
 	fire(r, "Stepped", rt.now, dt)
 	fire(r, "PreSimulation", dt)
 	stepTweens(dt)

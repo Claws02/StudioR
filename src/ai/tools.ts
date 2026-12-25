@@ -262,7 +262,7 @@ export const TOOLS: Tool[] = [
 const byName = new Map(TOOLS.map((t) => [t.name, t]));
 export const toolNamed = (n: string) => byName.get(n);
 
-function building(c: ToolContext, a: { name: string; size: Vec3; position: Vec3; floors?: number; color?: unknown; material?: string; roof?: string; turn?: number; parent?: string }): string {
+export function building(c: ToolContext, a: { name: string; size: Vec3; position: Vec3; floors?: number; color?: unknown; material?: string; roof?: string; turn?: number; parent?: string }): string {
   const [w, h, d] = numbers(a.size, 3, 'size') as Vec3, n = a.floors ?? 1;
   if (w < 14 || d < 14 || h < 9 || w > 400 || d > 400 || h > 60) throw new ToolError('bad_value', 'A building needs a width and depth of 14 to 400 studs and floors 9 to 60 studs high');
   const at = M.yaw(numbers(a.position, 3, 'position') as Vec3, ((a.turn ?? 0) * Math.PI) / 180), color = a.color ? colour(a.color) : ([201, 190, 172] as Vec3), material = a.material ?? 'Concrete', t = 1, doc = c.doc;

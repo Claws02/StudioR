@@ -128,6 +128,19 @@ function pickRef(ids: string[], name: string) {
 }
 
 const ATTR_TYPES: [string, ValueType][] = [['Text', 'string'], ['Number', 'double'], ['Yes/no', 'bool'], ['Vector3', 'Vector3'], ['Colour', 'Color3']];
+/** How a ready-made character behaves. Its Npc script reads these attributes when the game starts. */
+function Person({ id }: { id: string }) {
+  const { doc } = editor, n = doc.need(id), at = (k: string, d: string) => String(n.attrs[k]?.v ?? d), set = (k: string, v: PropValue) => doc.transact('Change character', () => doc.setAttrs(id, { [k]: v })), mode = at('Mode', 'Stand');
+  const [lines, setLines] = useState(at('Lines', ''));
+  return <section aria-label="Character" className="grid gap-2 border-b border-line p-3">
+    <Row name="Does"><select className="field" aria-label="What the character does" value={mode} onChange={(e) => set('Mode', pv('string', e.target.value))}><option value="Stand">Stands still</option><option value="Wander">Wanders about</option><option value="Patrol">Walks a route</option><option value="Follow">Follows players</option></select></Row>
+    {mode === 'Patrol' && <Row name="Route"><button type="button" className="btn btn-line" onClick={() => doc.transact('Add route point', () => { const f = doc.childNamed(id, 'Path')?.id ?? doc.create('Folder', id, { name: 'Path' }), k = doc.children(f).length + 1, root = doc.childNamed(id, 'HumanoidRootPart'), c = (root ? doc.prop(root.id, 'CFrame')!.v : [0, 3, 0]) as CFrameArray; const p = doc.create('Part', f, { name: `Point${String(k).padStart(2, '0')}`, props: { Size: pv('Vector3', [2, 0.4, 2]), CFrame: pv('CFrame', [c[0] + k * 8, c[1] - 2.8, c[2], 1, 0, 0, 0, 1, 0, 0, 0, 1]), Anchored: pv('bool', true), CanCollide: pv('bool', false), Transparency: pv('float', 0.5), Color: pv('Color3uint8', [63, 193, 255]) } }); editor.selection = [p]; })}>Add a point ({doc.children(doc.childNamed(id, 'Path')?.id ?? id).filter((c) => c.name.startsWith('Point')).length})</button></Row>}
+    {mode !== 'Stand' && <Row name="Speed"><Commit numeric label="Speed" value={at('Speed', '10')} onCommit={(t) => { const v = parseNumber(t); if (v !== null) set('Speed', pv('double', Math.max(0, v))); }} /></Row>}
+    {(mode === 'Wander' || mode === 'Follow') && <Row name="Range, studs"><Commit numeric label="Range" value={at('Range', '24')} onCommit={(t) => { const v = parseNumber(t); if (v !== null) set('Range', pv('double', Math.max(1, v))); }} /></Row>}
+    <label className="grid gap-1 px-3 text-[13px] text-muted">Says, one line at a time<textarea className="field min-h-16 !text-ink" value={lines} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setLines(e.target.value)} onBlur={() => { if (lines !== at('Lines', '')) set('Lines', pv('string', lines)); }} /></label>
+  </section>;
+}
+
 export function Properties() {
   useEditorVersion();
   const [filter, setFilter] = useState('');
@@ -167,6 +180,7 @@ export function Properties() {
       <input className="field" placeholder="Filter properties" aria-label="Filter properties" value={filter} onChange={(e) => setFilter(e.target.value)} onKeyDown={(e) => e.stopPropagation()} />
     </div>
     <div className="scroll min-h-0 flex-1 pb-24" key={ids.join()}>
+      {one && !f && one.cls === 'Model' && one.attrs.Mode && doc.childNamed(one.id, 'Npc') && <Person id={one.id} />}
       {order.map((g) => { const open = !!f || !shut.has(g); return <section key={g}><button type="button" aria-expanded={open} className="flex w-full items-center gap-1 px-1.5 py-1.5 text-[12px] font-semibold tracking-wide text-muted uppercase" onClick={() => { const s = new Set(shut); if (s.has(g)) s.delete(g); else s.add(g); setShut(s); }}><ChevronRight size={14} className={open ? 'rotate-90' : ''} />{g}</button>{open && by.get(g)}</section>; })}
       {one && !f && <section className="border-t border-line pt-2"><h3 className="px-3 text-[12px] font-semibold tracking-wide text-muted uppercase">Attributes</h3>
         {Object.entries(one.attrs).map(([k, v]) => <Row key={k} name={k}><div className="flex gap-1"><div className="min-w-0 flex-1"><AttrValue id={one.id} name={k} value={v} /></div><button type="button" className="btn" aria-label={`Remove attribute ${k}`} onClick={() => editor.attempt(() => doc.transact('Remove attribute', () => doc.setAttrs(one.id, { [k]: null })))}><X size={15} /></button></div></Row>)}

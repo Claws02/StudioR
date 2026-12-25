@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { ChevronDown, CloudUpload, Code, FolderTree, Menu, Mountain, Play, Plus, Redo2, SlidersHorizontal, Sparkles, Terminal, Undo2 } from 'lucide-react';
+import { AppWindow, Box, ChevronDown, CloudUpload, Code, FolderTree, Menu, Mountain, PersonStanding, Play, Plus, Redo2, SlidersHorizontal, Sparkles, Terminal, Undo2 } from 'lucide-react';
 import { editor, type PanelName, useEditorVersion } from '@/editor/editor';
 import { Explorer } from '@/components/Explorer';
 import { Insert } from '@/components/Insert';
@@ -9,6 +9,7 @@ import { Properties } from '@/components/Properties';
 import { TerrainPanel } from '@/components/TerrainPanel';
 import { ViewportPane } from '@/components/ViewportPane';
 import { IconButton, PanelHead, useMedia } from '@/components/ui';
+import { offline } from './offline';
 import { resume, saveNow, saveState, watchForSaves } from './project';
 import { shortcuts } from './shortcuts';
 
@@ -16,6 +17,8 @@ const ScriptEditor = lazy(() => import('@/components/ScriptEditor').then((m) => 
 const PlayView = lazy(() => import('@/components/PlayView').then((m) => ({ default: m.PlayView })));
 const Assistant = lazy(() => import('@/components/Assistant').then((m) => ({ default: m.Assistant })));
 const Publish = lazy(() => import('@/components/Publish').then((m) => ({ default: m.Publish })));
+const GuiStage = lazy(() => import('@/components/GuiStage').then((m) => ({ default: m.GuiStage })));
+const AnimateBar = lazy(() => import('@/components/AnimateBar').then((m) => ({ default: m.AnimateBar })));
 const Docs = lazy(() => import('@/components/Docs').then((m) => ({ default: m.Docs })));
 
 const TITLES: Partial<Record<NonNullable<PanelName>, string>> = { explorer: 'Explorer', properties: 'Properties', insert: 'Insert', terrain: 'Terrain', output: 'Output', docs: 'API reference', ai: 'Assistant', publish: 'Publish' };
@@ -30,8 +33,8 @@ function Panel({ name, play }: { name: NonNullable<PanelName>; play: () => void 
 export function App() {
   useEditorVersion();
   const wide = useMedia('(min-width: 1000px)');
-  const [menu, setMenu] = useState<Parameters<typeof Menu_>[0]['tab'] | null>(null), [ready, setReady] = useState(false), [split, setSplit] = useState(true);
-  useEffect(() => { const off = watchForSaves(), keys = shortcuts(); void resume().then(() => setReady(true)); return () => { off(); keys(); }; }, []);
+  const [menu, setMenu] = useState<Parameters<typeof Menu_>[0]['tab'] | null>(null), [ready, setReady] = useState(false), [split, setSplit] = useState(true), [update, setUpdate] = useState<(() => void) | null>(null);
+  useEffect(() => { offline((go) => setUpdate(() => go)); const off = watchForSaves(), keys = shortcuts(); void resume().then(() => setReady(true)); return () => { off(); keys(); }; }, []);
   const toast = editor.toastText;
   useEffect(() => { if (!toast) return; const t = setTimeout(() => { if (editor.toastText === toast) { editor.toastText = null; editor.bump(); } }, toast.kind === 'bad' ? 6000 : 2800); return () => clearTimeout(t); }, [toast]);
   const code = editor.openScripts.length > 0 && editor.activeScript !== null && split;
@@ -47,6 +50,7 @@ export function App() {
       <IconButton label="Undo" disabled={!editor.doc.canUndo} onClick={() => editor.doc.undo()}><Undo2 size={19} /></IconButton>
       <IconButton label="Redo" disabled={!editor.doc.canRedo} onClick={() => editor.doc.redo()}><Redo2 size={19} /></IconButton>
       <span className="flex-1" />
+      {update && <button type="button" className="btn btn-line" onClick={() => void saveNow().then(update)}>Update</button>}
       {editor.openScripts.length > 0 && <button type="button" className="btn" aria-pressed={code} onClick={() => setSplit(!split)}><Code size={18} /><span className="hidden sm:inline">Scripts</span></button>}
       <button type="button" className="btn" aria-label="Publish" onClick={() => editor.set({ publishing: true })}><CloudUpload size={18} /><span className="hidden sm:inline">Publish</span></button>
       <button type="button" className="btn btn-go" onClick={() => void play()} disabled={!ready}><Play size={17} fill="currentColor" />Play</button>
@@ -55,7 +59,10 @@ export function App() {
     <main className="relative flex min-h-0 flex-1">
       {wide && <aside aria-label="Explorer" className="flex w-[250px] shrink-0 flex-col border-r border-line bg-surface"><PanelHead title="Explorer" /><Explorer onInsert={() => editor.set({ panel: 'insert' })} /></aside>}
       <div className="flex min-w-0 flex-1 flex-col lg:flex-row">
-        <div className={`relative min-h-0 min-w-0 flex-1 ${code && !wide ? 'hidden' : ''}`}><ViewportPane hidden={editor.playing || (code && !wide)} /></div>
+        <div className={`@container relative min-h-0 min-w-0 flex-1 ${code && !wide ? 'hidden' : ''}`}><ViewportPane hidden={editor.playing || editor.stage === 'gui' || (code && !wide)} />
+          {editor.stage !== 'world' && <Suspense fallback={null}>{editor.stage === 'gui' ? <GuiStage /> : <AnimateBar />}</Suspense>}
+          <div className="glass absolute top-2 left-1/2 z-10 flex -translate-x-1/2 p-1" role="tablist" aria-label="Editor">{([['world', Box, 'World'], ['gui', AppWindow, 'Interface'], ['animate', PersonStanding, 'Animate']] as const).map(([k, Icon, t]) => <button key={k} type="button" role="tab" aria-label={t} aria-selected={editor.stage === k} className="btn !px-2.5" aria-pressed={editor.stage === k} onClick={() => editor.setStage(k)}><Icon size={17} /><span className="hidden @xl:inline">{t}</span></button>)}</div>
+        </div>
         {code && <div className="min-h-0 min-w-0 flex-[1.15] border-l border-line"><Suspense fallback={<p className="p-4 text-muted">Loading the code editor…</p>}><ScriptEditor onClose={() => setSplit(false)} /></Suspense></div>}
       </div>
       {wide ? <aside aria-label={TITLES[side]} className="flex w-[318px] shrink-0 flex-col border-l border-line bg-surface">

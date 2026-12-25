@@ -26,9 +26,9 @@ export function settings(dir: string): { secret: string; passcode: string; fresh
   return { secret: e.STUDIOR_SECRET ?? s.secret, passcode: e.STUDIOR_PASSCODE ?? s.passcode, fresh };
 }
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.luau': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8' };
-/** The same rules public/_headers gives a static host. */
+/** The same rules public/_headers gives a static host. The page itself carries its content policy: see tools/offline.ts. */
 export const PAGE_HEADERS: Record<string, string> = {
-  'content-security-policy': "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' https: http: data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  'content-security-policy': "frame-ancestors 'none'",
   'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'credentialless', 'permissions-policy': 'camera=(), microphone=(), geolocation=()', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff',
 };
 const toRequest = (q: IncomingMessage, origin: string) => { const headers = new Headers(); for (const [k, v] of Object.entries(q.headers)) if (v !== undefined && !k.startsWith(':')) headers.set(k, Array.isArray(v) ? v.join(', ') : v); const body = q.method !== 'GET' && q.method !== 'HEAD'; return new Request(new URL(q.url ?? '/', origin), { method: q.method ?? 'GET', headers, ...(body ? { body: Readable.toWeb(q) as ReadableStream, duplex: 'half' } : {}) } as RequestInit); };

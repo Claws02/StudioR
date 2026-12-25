@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { editor, type InsertKind, useEditorVersion } from '@/editor/editor';
 import { classNames, isCreatable, isDeprecated, isService } from '@/scene/reflection';
 import { ClassIcon } from './icons';
@@ -13,6 +13,7 @@ const GROUPS: [string, string[]][] = [
   ['Interface', ['ScreenGui', 'Frame', 'TextLabel', 'TextButton', 'TextBox', 'ImageLabel', 'ScrollingFrame', 'BillboardGui', 'SurfaceGui', 'UIListLayout', 'UIGridLayout', 'UICorner', 'UIStroke', 'UIPadding']],
   ['Values', ['IntValue', 'NumberValue', 'StringValue', 'BoolValue', 'ObjectValue']],
 ];
+const Ready = lazy(() => import('./Ready').then((m) => ({ default: m.Ready })));
 export function Insert({ done }: { done?: () => void }) {
   useEditorVersion();
   const [q, setQ] = useState(''), f = q.trim().toLowerCase();
@@ -24,6 +25,7 @@ export function Insert({ done }: { done?: () => void }) {
     <input className="field mb-3" type="search" placeholder={`Search all ${all.length} Roblox objects`} aria-label="Search objects to insert" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' && found[0]) add(found[0]); }} />
     {f ? <div className="grid grid-cols-2 gap-1.5">{found.map(chip)}{!found.length && <p className="text-muted">Nothing called “{q}”.</p>}</div> : <>
       <div className="grid grid-cols-4 gap-1.5">{PARTS.map(([k, n]) => <button key={k} type="button" className="btn btn-line !h-[74px] !flex-col !gap-1 !px-1 text-[12px]" onClick={() => { editor.insertPart(k); done?.(); }}><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden><path d={SHAPE[k]} /></svg>{n}</button>)}</div>
+      <Suspense fallback={null}><Ready done={done} /></Suspense>
       {GROUPS.map(([g, list]) => <section key={g}><h3 className="label pt-3 pb-1.5 font-semibold">{g}</h3><div className="grid grid-cols-2 gap-1.5">{list.map(chip)}</div></section>)}
     </>}
   </div>;

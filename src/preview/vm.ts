@@ -31,6 +31,7 @@ export type HostOp =
   | { op: 'terrain'; id: string; k: string; m?: string; c?: number[]; s?: number[]; p?: number[]; r?: number; h?: number; at?: Vec; n?: Vec; runs?: [string, number, number][] }
   | { op: 'group'; k: 'add' | 'set'; a: string; b?: string; v?: boolean }
   | { op: 'sound'; id: string; k: 'play' | 'stop'; v: string }
+  | { op: 'track'; id: string; k: 'play' | 'stop' | 'set'; model: string; clip: string; at: number; loop: boolean; weight: number; fade: number; priority: number }
   | { op: 'action'; name: string; on: boolean; button?: boolean; title?: string }
   | { op: 'tool'; id: string; k: string }
   | { op: 'kick'; id: string; v: string }

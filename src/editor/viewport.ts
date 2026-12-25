@@ -9,9 +9,10 @@ import { VOXEL_PROP, Voxels } from '@/scene/terrain/voxels';
 import { type CFrameArray as CF, pv, type Vec3 } from '@/scene/values/types';
 import * as M from '@/shared/cframe';
 import { alongAxis, angleOn, Gizmo, type GizmoMode, type Handle } from './gizmo';
+import type { AnimateStage } from './animate';
 import type { Editor } from './editor';
 
-type Mode = 'none' | 'wait' | 'orbit' | 'pinch' | 'pan' | 'look' | 'gizmo' | 'drag' | 'marquee' | 'sculpt';
+type Mode = 'none' | 'wait' | 'orbit' | 'pinch' | 'pan' | 'look' | 'gizmo' | 'drag' | 'marquee' | 'sculpt' | 'limb';
 interface Start { parts: { id: string; cf: CF; size: Vec3 }[]; models: string[]; lo: Vec3; hi: Vec3; frame: CF; depth: number; value: number }
 
 /** The editing camera, touch and mouse input, handles and outlines on top of the shared scene view. */
@@ -63,7 +64,7 @@ void main(){ float f = clamp(1.0 - length(vP.xz - cameraPosition.xz) / (uStep * 
     this.rebind();
     this.off.push(ed.onDoc((c) => {
       if (c.reset) this.rebind();
-      else { this.view.sync(c); const t = this.terrainId(); if (t && c.touched.has(t)) { const v = ed.doc.get(t)?.props[VOXEL_PROP]?.v; if (v !== this.savedVoxels) { this.savedVoxels = v; this.voxels = Voxels.fromProps(ed.doc.get(t)!.props); } } }
+      else { this.view.sync(c); this.anim?.refresh(); const t = this.terrainId(); if (t && c.touched.has(t)) { const v = ed.doc.get(t)?.props[VOXEL_PROP]?.v; if (v !== this.savedVoxels) { this.savedVoxels = v; this.voxels = Voxels.fromProps(ed.doc.get(t)!.props); } } }
       this.dirty = true;
     }), ed.subscribe(() => { this.dirty = true; }));
     ed.lookPoint = () => this.lookPoint();
@@ -73,8 +74,44 @@ void main(){ float f = clamp(1.0 - length(vP.xz - cameraPosition.xz) / (uStep * 
   }
   private savedVoxels: unknown;
   private terrainId() { const ws = this.ed.doc.service('Workspace'); return ws && this.ed.doc.children(ws.id).find((c) => c.cls === 'Terrain')?.id; }
+  /** While set, the view shows this rig's pose and drags turn its joints. */
+  private anim: AnimateStage | null = null;
+  animate(a: AnimateStage | null) {
+    if (this.anim === a) return;
+    if (this.anim) this.anim.onPose = () => {};
+    this.anim = a;
+    if (a) a.onPose = (touched) => { this.view.sync({ touched, removed: new Set(), structural: false, reset: false }); this.dirty = true; };
+    this.alone();
+    this.rebind();
+    a?.refresh();
+  }
+  /** Only the rig shows while it is being posed, so nothing stands in the way of a finger. */
+  private alone() {
+    const { doc } = this.ed, a = this.anim, h = this.view.parts.hidden;
+    h.clear();
+    if (a?.model) for (const n of doc.walk(doc.service('Workspace')!.id)) if (isA(n.cls, 'BasePart') && !doc.isAncestor(a.model, n.id)) h.add(n.id);
+    this.aloneFor = a?.model ?? null;
+  }
+  private aloneFor: string | null = null;
+  private get tree() { return this.anim?.tree ?? this.ed.doc; }
+  private limb: { part: string; x: number; y: number; turn: CF; depth: number; slide: boolean } | null = null;
+  /** A drag swings the limb around its joint, facing the screen, the way you would push a doll's arm. The hips slide instead. */
+  private moveLimb(x: number, y: number) {
+    const l = this.limb, a = this.anim;
+    if (!l || !a) return;
+    const pivot = a.pivot(l.part), [px, py] = this.project(pivot), now = this.tree.prop(l.part, 'CFrame')!.v as CF, e = this.camera.matrixWorld.elements;
+    let world: CF;
+    if (l.slide) { const k = this.studsPerPixel(pivot), dx = (x - l.x) * k, dy = (y - l.y) * k; world = M.mul(M.at([e[0]! * dx - e[4]! * dy, e[1]! * dx - e[5]! * dy, e[2]! * dx - e[6]! * dy]), now); }
+    else {
+      if (Math.hypot(x - px, y - py) < 8 || Math.hypot(l.x - px, l.y - py) < 8) { l.x = x; l.y = y; return; }
+      const by = Math.atan2(l.y - py, l.x - px) - Math.atan2(y - py, x - px);
+      world = M.mul(M.mul(M.mul(M.at(pivot), M.axisAngle([e[8]!, e[9]!, e[10]!], by)), M.at(M.scale(pivot, -1))), now);
+    }
+    l.x = x; l.y = y;
+    a.key(l.part, a.turnFor(l.part, world), l.depth);
+  }
   private rebind() {
-    this.view.bind(this.ed.doc, this.ed.doc.all());
+    this.view.bind(this.tree, this.ed.doc.all());
     const t = this.terrainId();
     this.voxels = Voxels.fromProps(t ? this.ed.doc.need(t).props : {});
     this.savedVoxels = t && this.ed.doc.need(t).props[VOXEL_PROP]?.v;
@@ -213,6 +250,14 @@ void main(){ float f = clamp(1.0 - length(vP.xz - cameraPosition.xz) / (uStep * 
     if (e.button === 1) { this.mode = 'pan'; return; }
     if (e.button === 2) { this.mode = 'look'; return; }
     const { o, d } = this.ray(x, y), touch = e.pointerType === 'touch';
+    if (this.anim) {
+      const hit = pick(this.tree, o, d, (id) => !this.view.parts.hidden.has(id)), a = this.anim;
+      this.down.hit = hit;
+      const inRig = hit && a.model && this.ed.doc.isAncestor(a.model, hit.id), part = inRig ? a.limb(hit.id) : null, j = part && a.joint(part);
+      if (part && j && a.clip) { this.mode = 'limb'; this.limb = { part, x, y, turn: M.identity(), depth: this.ed.doc.undoDepth, slide: j.a === a.root }; if (this.ed.selection[0] !== part) this.ed.select([part]); }
+      else this.mode = 'wait';
+      return;
+    }
     if (this.ed.tool === 'terrain') { this.mode = 'sculpt'; this.start = { parts: [], models: [], lo: [0, 0, 0], hi: [0, 0, 0], frame: M.identity(), depth: 0, value: NaN }; if (!this.sculptAt(x, y)) this.mode = 'orbit'; return; }
     const h = this.gizmo.hit(x, y, this.project, touch ? 30 : 16);
     if (h) { this.beginGizmo(h, o, d); return; }
@@ -228,6 +273,8 @@ void main(){ float f = clamp(1.0 - length(vP.xz - cameraPosition.xz) / (uStep * 
     const dx = x - p.x, dy = y - p.y;
     p.x = x; p.y = y;
     if (this.mode === 'pinch') { this.movePinch(); return; }
+    if (this.mode === 'limb') { if (Math.hypot(x - this.down.x, y - this.down.y) > 5) this.moveLimb(x, y); return; }
+    if (this.mode === 'wait' && this.anim) { if (Math.hypot(x - this.down.x, y - this.down.y) > 5) this.mode = 'orbit'; return; }
     if (this.mode === 'wait') {
       if (Math.hypot(x - this.down.x, y - this.down.y) < (this.down.type === 'mouse' ? 4 : 9)) return;
       clearTimeout(this.press);
@@ -253,7 +300,8 @@ void main(){ float f = clamp(1.0 - length(vP.xz - cameraPosition.xz) / (uStep * 
     if (mode === 'pinch') { if (this.pointers.size === 0) this.mode = 'none'; else this.mode = 'orbit'; return; }
     this.mode = 'none';
     this.gizmo.highlight(null);
-    if (mode === 'wait' && !cancelled) this.tap(x, y);
+    if (this.anim && mode === 'wait') { const id = this.down.hit?.id; if (id) { this.anim.pick(id); this.ed.bump(); } }
+    else if (mode === 'wait' && !cancelled) this.tap(x, y);
     else if (mode === 'marquee') { this.onMarquee?.(null); if (!cancelled) this.selectBox(Math.min(x, this.down.x), Math.min(y, this.down.y), Math.max(x, this.down.x), Math.max(y, this.down.y)); }
     else if (mode === 'look' && moved < 4) this.onMenu?.(x, y, pick(this.ed.doc, this.ray(x, y).o, this.ray(x, y).d)?.id ?? null);
     else if (mode === 'sculpt') this.endSculpt();
@@ -281,6 +329,7 @@ void main(){ float f = clamp(1.0 - length(vP.xz - cameraPosition.xz) / (uStep * 
     this.ed.select([...got], this.down.shift);
   }
   private hover(x: number, y: number) {
+    if (this.anim) return;
     if (this.ed.tool === 'terrain') { const { o, d } = this.ray(x, y), h = this.surface(o, d); this.showBrush(h?.point ?? null); return; }
     this.gizmo.highlight(this.gizmo.hit(x, y, this.project, 16));
     this.dirty = true;
@@ -418,7 +467,7 @@ void main(){ float f = clamp(1.0 - length(vP.xz - cameraPosition.xz) / (uStep * 
 
   // ------------------------------------------------------------ frame
   private drawSelection() {
-    const doc = this.ed.doc, pts: number[] = [];
+    const doc = this.tree, pts: number[] = [];
     const box = (c: CF, s: Vec3) => {
       const h = M.scale(s, 0.5), p = (x: number, y: number, z: number) => M.apply(c, [x * (h[0] + 0.03), y * (h[1] + 0.03), z * (h[2] + 0.03)]);
       for (const [a, b] of EDGES) pts.push(...p(...a), ...p(...b));
@@ -432,7 +481,7 @@ void main(){ float f = clamp(1.0 - length(vP.xz - cameraPosition.xz) / (uStep * 
     }
     this.outline.visible = pts.length > 0;
     if (pts.length) { this.outline.geometry.dispose(); this.outline.geometry = new LineSegmentsGeometry(); this.outline.geometry.setPositions(pts); }
-    const t = this.ed.tool, mode: GizmoMode | null = t === 'move' || t === 'rotate' || t === 'scale' ? t : null, f = mode ? this.frameOf(this.ed.selectedParts) : null;
+    const t = this.anim ? 'select' : this.ed.tool, mode: GizmoMode | null = t === 'move' || t === 'rotate' || t === 'scale' ? t : null, f = mode ? this.frameOf(this.ed.selectedParts) : null;
     if (f && !(this.mode === 'gizmo' && mode === 'rotate')) this.gizmo.update(mode, f.frame, f.half, this.studsPerPixel(M.pos(f.frame)));
     else if (!f) this.gizmo.update(null, M.identity(), [1, 1, 1], 1);
   }
@@ -446,6 +495,8 @@ void main(){ float f = clamp(1.0 - length(vP.xz - cameraPosition.xz) / (uStep * 
       this.target.addScaledVector(v, dt * Math.max(24, this.dist * 0.9));
       this.dirty = true;
     }
+    if (this.anim && this.anim.model !== this.aloneFor) { this.alone(); this.rebind(); }
+    this.anim?.tick(now);
     if (!this.dirty && !this.view.animated) { this.last = now; return; }
     this.fps = this.fps * 0.9 + (1 / Math.max(dt, 1e-3)) * 0.1;
     this.last = now;

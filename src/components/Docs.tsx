@@ -10,11 +10,11 @@ interface Page { n: string; k: string; s: string; d?: string; b?: string; t?: st
 let index: Promise<{ entries: Entry[]; studio: string }> | null = null;
 const shards = new Map<string, Promise<Record<string, Page>>>();
 const get = async <T,>(p: string): Promise<T> => { const r = await fetch(new URL(p, document.baseURI)); if (!r.ok) throw new Error(`Reference file ${p}: ${r.status}`); return r.json() as Promise<T>; };
-export const loadIndex = () => (index ??= get('api/index.json'));
+export const loadIndex = () => (index ??= get('reference/index.json'));
 export async function loadPage(name: string, kind?: string): Promise<Page | null> {
   const e = (await loadIndex()).entries.find((x) => x[1] === name && (!kind || x[0] === kind));
   if (!e) return null;
-  if (!shards.has(e[3])) shards.set(e[3], get(`api/${e[3]}.json`));
+  if (!shards.has(e[3])) shards.set(e[3], get(`reference/${e[3]}.json`));
   return (await shards.get(e[3])!)[`${e[0]}:${e[1]}`] ?? null;
 }
 const FOLDER: Record<string, string> = { class: 'classes', datatype: 'datatypes', enum: 'enums', library: 'libraries', global: 'globals' };

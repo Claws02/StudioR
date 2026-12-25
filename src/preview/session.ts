@@ -31,6 +31,9 @@ export interface PlayHost {
 }
 export interface PlayOptions { touch?: boolean; playerName?: string; seed?: number; wasm?: Uint8Array; runOnly?: boolean }
 
+export interface Track { id: string; model: string; clip: string; at: number; loop: boolean; weight: number; fade: number; priority: number; since: number; ending: number | null }
+const JOINT_KEYS = ['Transform', 'C0', 'C1'], JOINTED = new Set(['Motor6D', 'Motor', 'AnimationConstraint']);
+
 const SERVICES = [
   'Workspace', 'Players', 'Lighting', 'ReplicatedFirst', 'ReplicatedStorage', 'ServerScriptService', 'ServerStorage', 'StarterGui', 'StarterPack', 'StarterPlayer', 'Teams', 'SoundService', 'RunService', 'UserInputService',
   'ContextActionService', 'TweenService', 'Debris', 'CollectionService', 'HttpService', 'DataStoreService', 'PhysicsService', 'PathfindingService', 'MarketplaceService', 'BadgeService', 'ContentProvider', 'ProximityPromptService', 'TextChatService', 'GuiService',
@@ -91,6 +94,9 @@ export class PlaySession {
   private scripted = 0;
   private lag = 0;
   time = 0;
+  /** Joints a player's own scripts have turned, and the animations playing right now. */
+  readonly liveJoints = new Set<string>();
+  readonly tracks = new Map<string, Track>();
   readonly output: OutLine[] = [];
   readonly counts = { print: 0, warn: 0, error: 0, info: 0 };
 
@@ -203,7 +209,10 @@ export class PlaySession {
     for (const o of this.server.drain()) {
       switch (o.op) {
         case 'out': this.print(o, 'server'); break;
+        case 'track': this.track(o); break;
         case 'new': case 'set': case 'name': case 'attr': case 'tag': {
+          // Transform never leaves the machine that set it, on Roblox or here.
+          if (o.op === 'set' && o.p.Transform) { const { Transform: _, ...p } = o.p; if (!Object.keys(p).length) break; o.p = p; }
           this.apply(this.serverTree, o);
           if (this.client && this.visible(o.id)) this.toClient.push(this.publicOp(o));
           break;
@@ -256,8 +265,10 @@ export class PlaySession {
       switch (o.op) {
         case 'out': this.print(o, 'client'); break;
         case 'new': case 'parent': case 'name': case 'attr': case 'tag': case 'destroy': this.apply(this.clientTree, o); break;
+        case 'track': this.track(o); break;
         case 'set': {
           this.apply(this.clientTree, o);
+          if (JOINT_KEYS.some((k) => o.p[k]) && JOINTED.has(this.clientTree.get(o.id)?.cls ?? '')) this.liveJoints.add(o.id);
           // A player's own device moves their character, so these reach the real one.
           const c = this.character();
           if (!c) break;
@@ -275,6 +286,11 @@ export class PlaySession {
         default: this.host.event?.(o);
       }
     }
+  }
+  private track(o: Extract<HostOp, { op: 'track' }>) {
+    const had = this.tracks.get(o.id);
+    if (o.k === 'stop') { if (had) { had.ending = this.time; had.fade = o.fade; } return; }
+    this.tracks.set(o.id, { id: o.id, model: o.model, clip: o.clip, at: o.at, loop: o.loop, weight: o.weight, fade: o.k === 'play' ? o.fade : (had?.fade ?? 0), priority: o.priority, since: o.k === 'play' ? this.time : (had?.since ?? this.time), ending: null });
   }
   private print(o: Extract<HostOp, { op: 'out' }>, side: 'server' | 'client') {
     const line: OutLine = { level: o.level, text: o.text, script: o.script, trace: o.trace, side, at: this.time };

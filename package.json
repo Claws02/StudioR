@@ -6,7 +6,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18"
   },
   "scripts": {
     "dev": "vite --host",
@@ -14,7 +14,11 @@
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "serve": "node server/node.ts",
+    "start": "npm run build && node server/node.ts",
+    "deploy": "npm run build && npx wrangler deploy",
+    "test:browser": "playwright test"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
@@ -49,5 +53,22 @@
     "vite": "^8.4.6",
     "vitest": "^5.1.2",
     "yaml": "^2.9.1"
+  },
+  "cloudflare": {
+    "bindings": {
+      "STUDIOR_PASSCODE": {
+        "description": "The passcode you will type in StudioR to unlock your server. 10 characters or more."
+      },
+      "STUDIOR_SECRET": {
+        "description": "A long random text, 24 characters or more. It encrypts what the server stores. You never need to type it again."
+      },
+      "VAULT": {
+        "description": "Holds your encrypted Roblox key."
+      }
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Claws02/StudioR.git"
   }
 }

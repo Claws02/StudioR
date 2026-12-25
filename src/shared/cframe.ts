@@ -81,3 +81,14 @@ export function halfExtents(c: CF, size: Vec3): Vec3 {
   const h = (i: number) => (Math.abs(c[3 + i * 3]!) * size[0] + Math.abs(c[4 + i * 3]!) * size[1] + Math.abs(c[5 + i * 3]!) * size[2]) / 2;
   return [h(0), h(1), h(2)];
 }
+/** Between two frames: straight for the position, the short way round for the turn. */
+export function lerp(a: CF, b: CF, k: number): CF {
+  if (k <= 0) return a;
+  if (k >= 1) return b;
+  const p = toQuat(a), q = toQuat(b);
+  let d = p.x * q.x + p.y * q.y + p.z * q.z + p.w * q.w;
+  const s = d < 0 ? -1 : 1;
+  d *= s;
+  const t = Math.acos(Math.min(1, d)), n = Math.sin(t), u = n > 1e-5 ? Math.sin((1 - k) * t) / n : 1 - k, v = (n > 1e-5 ? Math.sin(k * t) / n : k) * s;
+  return fromQuat({ x: a[0] + (b[0] - a[0]) * k, y: a[1] + (b[1] - a[1]) * k, z: a[2] + (b[2] - a[2]) * k }, { x: p.x * u + q.x * v, y: p.y * u + q.y * v, z: p.z * u + q.z * v, w: p.w * u + q.w * v });
+}

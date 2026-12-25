@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDownToLine, Box, Copy, Crosshair, Group, Home, Magnet, Maximize2, MousePointer2, Move3d, Rotate3d, Scale3d, SquareDashedMousePointer, Trash2, Ungroup } from 'lucide-react';
+import { ArrowDownToLine, Box, Copy, Crosshair, Group, Home, Magnet, Maximize2, MousePointer2, Move, Rotate3d, Scaling, SquareDashedMousePointer, Trash2, Ungroup } from 'lucide-react';
 import { editor, type Tool, useEditorVersion } from '@/editor/editor';
 import { Viewport } from '@/editor/viewport';
 import { boundsOf } from '@/scene/pick';
@@ -7,7 +7,7 @@ import { imageElement } from './assets';
 import { IconButton } from './ui';
 
 export let viewport: Viewport | null = null;
-const TOOLS: [Tool, string, typeof Box][] = [['select', 'Select (1)', MousePointer2], ['move', 'Move (2)', Move3d], ['scale', 'Resize (3)', Scale3d], ['rotate', 'Rotate (4)', Rotate3d]];
+const TOOLS: [Tool, string, typeof Box][] = [['select', 'Select (1)', MousePointer2], ['move', 'Move (2)', Move], ['scale', 'Resize (3)', Scaling], ['rotate', 'Rotate (4)', Rotate3d]];
 const STEPS = [0.05, 0.25, 0.5, 1, 2, 4], ANGLES = [1, 5, 15, 30, 45, 90];
 
 /** The 3D world with its floating tools. */
@@ -28,6 +28,7 @@ export function ViewportPane({ hidden }: { hidden: boolean }) {
     v.onReadout = (t, x, y) => { setRead({ t, x, y }); clearTimeout(gone); gone = window.setTimeout(() => setRead(null), 900); };
     return () => { v.dispose(); viewport = null; };
   }, []);
+  useEffect(() => { viewport?.animate(editor.anim); });
   useEffect(() => { if (viewport) { viewport.paused = hidden; if (!hidden) viewport.resize(); } }, [hidden]);
   const sel = editor.selection.length, b = sel ? boundsOf(editor.doc, editor.selectedParts) : null;
   const size = b && b.hi.map((h, i) => Math.round((h - b.lo[i]!) * 100) / 100).join(' × ');
@@ -38,13 +39,13 @@ export function ViewportPane({ hidden }: { hidden: boolean }) {
     {box && <i className="pointer-events-none absolute border-2 border-primary bg-primary/15" style={{ left: box.x, top: box.y, width: box.w, height: box.h }} />}
     {read && <output className="glass pointer-events-none absolute px-2 py-1 font-mono text-[13px]" style={{ left: read.x + 26, top: read.y - 44 }}>{read.t}</output>}
 
-    <div className="glass absolute top-2 left-2 flex flex-col gap-0.5 p-1" role="toolbar" aria-label="Edit tools" aria-orientation="vertical">
+    {!editor.anim && <div className="glass absolute top-2 left-2 flex flex-col gap-0.5 p-1" role="toolbar" aria-label="Edit tools" aria-orientation="vertical">
       {TOOLS.map(([t, label, Icon]) => <IconButton key={t} label={label} on={editor.tool === t} onClick={() => editor.set({ tool: t })}><Icon size={20} /></IconButton>)}
       <hr className="border-line" />
       <IconButton label="Add to selection with each tap" on={many} onClick={() => { setMany(!many); if (viewport) viewport.addMode = !many; }}><SquareDashedMousePointer size={20} /></IconButton>
       <IconButton label={`Snapping ${editor.snap ? 'on' : 'off'}`} on={editor.snap} onClick={() => setSnapMenu(!snapMenu)}><Magnet size={20} /></IconButton>
-    </div>
-    {snapMenu && <div className="glass rise absolute top-2 left-[60px] z-20 grid w-56 gap-2 p-3">
+    </div>}
+    {snapMenu && !editor.anim && <div className="glass rise absolute top-2 left-[60px] z-20 grid w-56 gap-2 p-3">
       <label className="flex items-center justify-between">Snap to grid<input type="checkbox" className="size-5 accent-[var(--c-primary)]" checked={editor.snap} onChange={(e) => editor.set({ snap: e.target.checked })} /></label>
       <label className="flex items-center justify-between gap-2">Studs<select className="field !w-24" value={editor.gridStep} onChange={(e) => editor.set({ gridStep: Number(e.target.value) })}>{STEPS.map((s) => <option key={s}>{s}</option>)}</select></label>
       <label className="flex items-center justify-between gap-2">Degrees<select className="field !w-24" value={editor.angleStep} onChange={(e) => editor.set({ angleStep: Number(e.target.value) })}>{ANGLES.map((s) => <option key={s}>{s}</option>)}</select></label>
@@ -61,7 +62,7 @@ export function ViewportPane({ hidden }: { hidden: boolean }) {
       <button type="button" className="btn !justify-start" aria-pressed={editor.ortho} onClick={() => editor.set({ ortho: !editor.ortho })}>{editor.ortho ? 'Flat (orthographic)' : 'Perspective'}</button>
     </div>}
 
-    {sel > 0 && <div className="glass rise absolute bottom-2 left-1/2 flex max-w-[96%] -translate-x-1/2 items-center gap-0.5 p-1" role="toolbar" aria-label="Selection">
+    {sel > 0 && !editor.anim && <div className="glass rise absolute bottom-2 left-1/2 flex max-w-[96%] -translate-x-1/2 items-center gap-0.5 p-1" role="toolbar" aria-label="Selection">
       <span className="hidden px-2 font-mono text-[12px] whitespace-nowrap text-muted sm:inline">{sel === 1 ? editor.doc.get(editor.selection[0]!)?.name : `${sel} selected`}{size && ` · ${size}`}</span>
       <IconButton label="Duplicate" onClick={() => editor.duplicate()}><Copy size={18} /></IconButton>
       <IconButton label="Rest on the ground" disabled={!b} onClick={() => editor.dropToGround()}><ArrowDownToLine size={18} /></IconButton>

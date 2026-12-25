@@ -6,11 +6,12 @@ import { isA } from '@/scene/reflection';
 import { boundsOf, centre, partsUnder } from '@/scene/pick';
 import { type CFrameArray, pv, type Props, type PropValue, type Vec3 } from '@/scene/values/types';
 import * as M from '@/shared/cframe';
+import { AnimateStage } from './animate';
 
 export type Tool = 'select' | 'move' | 'rotate' | 'scale' | 'terrain';
 export type TerrainTool = 'grow' | 'erode' | 'smooth' | 'flatten' | 'paint';
 export type InsertKind = 'Block' | 'Ball' | 'Cylinder' | 'Wedge' | 'CornerWedge' | 'Truss' | 'SpawnLocation' | 'Seat';
-export type PanelName = 'explorer' | 'properties' | 'ai' | 'output' | 'insert' | 'terrain' | 'code' | 'publish' | 'menu' | 'docs' | 'animate' | 'gui' | 'npc' | null;
+export type PanelName = 'explorer' | 'properties' | 'ai' | 'output' | 'insert' | 'terrain' | 'code' | 'publish' | 'menu' | 'docs' | null;
 
 const PARTS: Record<InsertKind, { cls: string; name: string; size: Vec3; props?: Props }> = {
   Block: { cls: 'Part', name: 'Part', size: [4, 4, 4] },
@@ -43,6 +44,9 @@ export class Editor {
   activeScript: string | null = null;
   playing = false;
   publishing = false;
+  /** What the middle of the screen shows: the 3D world, the game's interface, or the animation editor. */
+  stage: 'world' | 'gui' | 'animate' = 'world';
+  anim: AnimateStage | null = null;
   output: OutputLine[] = [];
   toastText: { text: string; kind: 'ok' | 'bad' | 'info'; key: number } | null = null;
   clipboard: Node[][] = [];
@@ -53,6 +57,8 @@ export class Editor {
   /** Set by the viewport, so commands can place things where the person is looking. */
   lookPoint: () => Vec3 = () => [0, 0, 0];
   focusView: (ids: string[], distance?: number) => void = () => {};
+
+  setStage(s: Editor['stage']) { this.stage = s; this.anim = s === 'animate' ? (this.anim ?? new AnimateStage(this)) : null; this.bump(); }
 
   constructor() { this.attach(); }
   private attach() {
@@ -71,7 +77,7 @@ export class Editor {
   open(doc: SceneDoc, projectId: string | null) {
     this.doc = doc;
     this.projectId = projectId;
-    this.selection = []; this.openScripts = []; this.activeScript = null; this.output = [];
+    this.selection = []; this.openScripts = []; this.activeScript = null; this.output = []; this.stage = 'world'; this.anim = null;
     this.attach();
     const c: DocChange = { touched: new Set([...doc.all()].map((n) => n.id)), removed: new Set(), structural: true, reset: true };
     for (const l of [...this.docListeners]) l(c);

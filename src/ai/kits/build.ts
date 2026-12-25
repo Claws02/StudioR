@@ -179,6 +179,25 @@ export function humanoid(doc: SceneDoc, parent: string, name: string, at: CFrame
   return id;
 }
 
+/** The fifteen-part body Roblox gives players, plain and blocky. Animations made on it fit every R15 avatar, because the part names match. */
+export function humanoid15(doc: SceneDoc, parent: string, name: string, at: CFrameArray, look: { skin: Vec3; shirt: Vec3; legs: Vec3 }): string {
+  const id = doc.create('Model', parent, { name }), ids: Record<string, string> = {}, spot: Record<string, Vec3> = {};
+  const add = (n: string, size: Vec3, p: Vec3, color: Vec3, see = true) => { spot[n] = p; ids[n] = part(doc, id, n, { size, at: M.mul(at, M.at(p)), color, loose: true, solid: n.includes('Torso') || n === 'Head', material: 'SmoothPlastic', ...(see ? {} : { props: { Transparency: pv('float', 1) } }) }); };
+  const joint = (n: string, a: string, b: string, p: Vec3) => doc.create('Motor6D', ids[b]!, { name: n, props: { Part0: pv('Ref', ids[a]!), Part1: pv('Ref', ids[b]!), C0: pv('CFrame', M.at(M.sub(p, spot[a]!))), C1: pv('CFrame', M.at(M.sub(p, spot[b]!))) } });
+  add('HumanoidRootPart', [2, 2, 1], [0, 0, 0], look.shirt, false); add('LowerTorso', [2, 0.4, 1], [0, -0.8, 0], look.legs); add('UpperTorso', [2, 1.6, 1], [0, 0.2, 0], look.shirt); add('Head', [1.2, 1.2, 1.2], [0, 1.6, 0], look.skin);
+  joint('Root', 'HumanoidRootPart', 'LowerTorso', [0, -1, 0]); joint('Waist', 'LowerTorso', 'UpperTorso', [0, -0.6, 0]); joint('Neck', 'UpperTorso', 'Head', [0, 1, 0]);
+  for (const [s, x] of [['Left', -1], ['Right', 1]] as const) {
+    add(`${s}UpperArm`, [1, 1, 1], [1.5 * x, 0.5, 0], look.shirt); add(`${s}LowerArm`, [1, 0.8, 1], [1.5 * x, -0.4, 0], look.skin); add(`${s}Hand`, [1, 0.2, 1], [1.5 * x, -0.9, 0], look.skin);
+    add(`${s}UpperLeg`, [1, 1, 1], [0.5 * x, -1.5, 0], look.legs); add(`${s}LowerLeg`, [1, 0.8, 1], [0.5 * x, -2.4, 0], look.legs); add(`${s}Foot`, [1, 0.2, 1], [0.5 * x, -2.9, 0], look.legs);
+    joint(`${s}Shoulder`, 'UpperTorso', `${s}UpperArm`, [1.5 * x, 0.6, 0]); joint(`${s}Elbow`, `${s}UpperArm`, `${s}LowerArm`, [1.5 * x, 0, 0]); joint(`${s}Wrist`, `${s}LowerArm`, `${s}Hand`, [1.5 * x, -0.8, 0]);
+    joint(`${s}Hip`, 'LowerTorso', `${s}UpperLeg`, [0.5 * x, -1, 0]); joint(`${s}Knee`, `${s}UpperLeg`, `${s}LowerLeg`, [0.5 * x, -2, 0]); joint(`${s}Ankle`, `${s}LowerLeg`, `${s}Foot`, [0.5 * x, -2.8, 0]);
+  }
+  for (const s of [-1, 1]) { const e = part(doc, id, 'Eye', { size: [0.22, 0.3, 0.1], at: M.mul(at, M.at([s * 0.28, 1.72, -0.61])), color: [25, 25, 30], loose: true, solid: false, material: 'SmoothPlastic' }); doc.create('WeldConstraint', e, { props: { Part0: pv('Ref', ids.Head!), Part1: pv('Ref', e) } }); }
+  doc.create('Humanoid', id, { props: { RigType: pv('token', 1), HipHeight: pv('float', 2) } });
+  doc.setProp(id, 'PrimaryPart', pv('Ref', ids.HumanoidRootPart!));
+  return id;
+}
+
 export const terrainOf = (doc: SceneDoc) => { const ws = doc.service('Workspace')!; return doc.children(ws.id).find((c) => c.cls === 'Terrain') ?? doc.need(doc.create('Terrain', ws.id, { props: { Anchored: pv('bool', true) } })); };
 export function landscape(doc: SceneDoc, l: Landscape): Voxels {
   const v = new Voxels();

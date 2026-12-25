@@ -4,8 +4,9 @@ import { GuiDom } from '@/scene/gui/dom';
 import { reader } from '@/scene/gui/layout';
 import { isA } from '@/scene/reflection';
 import { SceneView } from '@/scene/render/view';
-import { type CFrameArray as CF, pv, type Vec3 } from '@/scene/values/types';
+import { type CFrameArray as CF, type Vec3 } from '@/scene/values/types';
 import * as M from '@/shared/cframe';
+import { Poser } from './pose';
 import { type OutLine, type PlayHost, PlaySession } from './session';
 import type { HostOp } from './vm';
 
@@ -21,13 +22,10 @@ export interface Hud {
 }
 export interface PlayerOptions { store: PlayHost['store']; out(l: OutLine): void; image(uri: string): string | null; imageEl(uri: string): CanvasImageSource | null; hud(h: Hud): void; touch: boolean; name: string }
 
-const LIMBS: Record<string, { hinge: Vec3; phase: number; swing: number }> = {
-  'Left Arm': { hinge: [0, 0.5, 0], phase: Math.PI, swing: 0.9 }, 'Right Arm': { hinge: [0, 0.5, 0], phase: 0, swing: 0.9 }, 'Left Leg': { hinge: [0, 1, 0], phase: 0, swing: 0.8 }, 'Right Leg': { hinge: [0, 1, 0], phase: Math.PI, swing: 0.8 },
-};
-
 /** Runs a play-test on screen: draws it, follows the player with the camera and turns touches and keys into input. */
 export class Player {
   session!: PlaySession;
+  private poser!: Poser;
   private view: SceneView;
   private cam = new THREE.PerspectiveCamera(70, 1, 0.2, 5000);
   private yaw = 0; private pitch = 0.28; private dist = 14;
@@ -61,6 +59,7 @@ export class Player {
     };
     this.session = await PlaySession.start(doc, host, { touch: this.o.touch, playerName: this.o.name });
     if (this.stopped) { this.session.stop(); return; }
+    this.poser = new Poser(this.session);
     this.gui = new GuiDom(this.session.clientTree, { fire: (id, k, extra) => { this.session.gui(id, k, extra); this.guiDirty = true; } }, this.o.image);
     this.overlay.appendChild(this.gui.root);
     this.view.bind(this.session.clientTree, this.session.clientTree.walk());
@@ -239,25 +238,6 @@ export class Player {
     };
   }
 
-  /** Swings arms and legs. Real animations live on Roblox's servers; this stands in for the default walk. */
-  private animate() {
-    const s = this.session, t = s.clientTree;
-    for (const c of s.physics.characters.values()) {
-      const root = t.get(c.root), rc = root && (t.prop(c.root, 'CFrame')?.v as CF | undefined);
-      if (!rc || c.dead) continue;
-      const pace = Math.min(1, c.speed / 14), w = s.time * (7 + c.speed * 0.28);
-      for (const [id, l] of c.limbs) {
-        const n = t.get(id), k = n && LIMBS[n.name];
-        if (!n || !k) continue;
-        const held = n.name === 'Right Arm' && t.children(n.id).some((x) => x.name === 'RightGrip');
-        const a = held ? Math.PI / 2 : c.seat ? (n.name.endsWith('Leg') ? Math.PI / 2 : 0.5) : !c.grounded ? (n.name.endsWith('Arm') ? 2.7 : 0.15) : Math.sin(w + k.phase) * k.swing * pace + (pace < 0.05 && n.name.endsWith('Arm') ? Math.sin(s.time * 1.6) * 0.04 : 0);
-        const turn = M.mul(M.mul(M.at(k.hinge), M.axisAngle([1, 0, 0], a)), M.at(M.scale(k.hinge, -1)));
-        t.set(id, 'CFrame', pv('CFrame', M.mul(M.mul(rc, l.local), turn)));
-        if (held) for (const [hid, hl] of c.limbs) if (hid !== id && t.get(hid)?.parent && t.get(t.get(hid)!.parent!)?.cls === 'Tool') t.set(hid, 'CFrame', pv('CFrame', M.mul(M.mul(M.mul(rc, l.local), turn), M.mul(M.inverse(l.local), hl.local))));
-      }
-    }
-  }
-
   private loop = () => {
     this.raf = requestAnimationFrame(this.loop);
     const now = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000);
@@ -274,7 +254,7 @@ export class Player {
     if (k.has('Space')) s.jump();
     s.advance(dt);
     if (this.holding && this.prompt?.id === this.holding.id) { const need = (s.clientTree.prop(this.holding.id, 'HoldDuration')?.v as number) ?? 0; if (s.time - this.holding.since >= need) { const id = this.holding.id; this.holding = null; s.act(id, 'Triggered'); s.act(id, 'TriggerEnded'); } }
-    this.animate();
+    this.poser.update();
     if (s.terrainVersion !== this.terrain) { this.terrain = s.terrainVersion; this.view.setTerrain(s.voxels, null); }
     this.aim(dt);
     const c = s.clientTree.drain();

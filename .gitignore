@@ -8,5 +8,8 @@ playwright-report/
 .env
 .env.*
 !.env.example
-data/
+!.dev.vars.example
+.studior/
+.wrangler/
+.dev.vars
 .DS_Store

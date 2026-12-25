@@ -1,4 +1,4 @@
-// Builds the API reference (public/api/*.json) and the Luau type definitions (public/luau/roblox.d.luau) from
+// Builds the API reference (public/reference/*.json) and the Luau type definitions (public/luau/roblox.d.luau) from
 // Roblox's open-source documentation, github.com/Roblox/creator-docs (text CC-BY-4.0).
 // Usage: node tools/gen-api.mjs <creator-docs checkout>
 import { execFileSync } from 'node:child_process';
@@ -188,7 +188,7 @@ mkdirSync(join(root, 'public/luau'), { recursive: true });
 writeFileSync(join(root, 'public/luau/roblox.d.luau'), out.join('\n') + '\n');
 
 // ---------------------------------------------------------------- reference pages
-const dir = join(root, 'public/api');
+const dir = join(root, 'public/reference');
 rmSync(dir, { recursive: true, force: true });
 mkdirSync(dir, { recursive: true });
 const pages = {}, index = [];

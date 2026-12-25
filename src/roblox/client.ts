@@ -59,6 +59,8 @@ export class RobloxClient {
     return this.result(await this.upload('uploadPlace', { place }, { assetId: Number(place), assetType: 'Place', published: publish }, new Blob([file], { type }), `place.${format}`));
   }
   async uploadImage(user: string, name: string, file: Blob): Promise<UploadResult> { return this.result(await this.upload('uploadAsset', {}, { assetType: 'Image', displayName: name.slice(0, 50) || 'Picture', description: 'Uploaded from StudioR', creationContext: { creator: { userId: user } } }, file, name)); }
+  /** Roblox takes animations as an .rbxm that holds one KeyframeSequence. */
+  async uploadAnimation(user: string, name: string, rbxm: Blob): Promise<UploadResult> { return this.result(await this.upload('uploadAsset', {}, { assetType: 'Animation', displayName: name.slice(0, 50) || 'Animation', description: 'Uploaded from StudioR', creationContext: { creator: { userId: user } } }, new Blob([rbxm], { type: 'model/x-rbxm' }), `${name}.rbxm`)); }
   private result(r: unknown): UploadResult {
     const j = r as { path?: string; operationId?: string; done?: boolean; error?: { message?: string }; response?: { revisionId?: string; isPublished?: boolean; assetId?: string; moderationResult?: { moderationState?: string } } };
     return { done: j.done === true, operation: j.operationId ?? /operations\/([\w-]+)/.exec(j.path ?? '')?.[1] ?? '', ...(j.response?.revisionId ? { version: j.response.revisionId } : {}), ...(j.response?.isPublished !== undefined ? { published: j.response.isPublished } : {}), ...(j.response?.assetId ? { assetId: j.response.assetId } : {}), ...(j.error ? { error: j.error.message ?? 'Roblox did not say why' } : {}) };
