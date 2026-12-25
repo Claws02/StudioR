@@ -109,7 +109,13 @@ function member(c, lines, seen) {
   const add = (name, line) => { if (ident(name) && !seen.has(name)) { seen.add(name); lines.push('\t' + line); } };
   for (const p of c.constants ?? []) if (p.name.startsWith(c.name + '.') === false) add(short(p.name), `${short(p.name)}: ${ty(p.type)}`);
   for (const p of c.properties ?? []) if (isOpen(p.security)) add(short(p.name), `${short(p.name)}: ${ty(p.type)}`);
-  for (const m of c.methods ?? []) if (isOpen(m.security)) add(short(m.name), `function ${short(m.name)}(${declArgs(params(m.parameters, true))}): ${rets(m.returns)}`);
+  const overloads = Map.groupBy((c.methods ?? []).filter((m) => isOpen(m.security)), (m) => short(m.name));
+  for (const [name, list] of overloads) {
+    const m = list[0];
+    if (list.length === 1) add(name, `function ${name}(${declArgs(params(m.parameters, true))}): ${rets(m.returns)}`);
+    // Several signatures under one name become an intersection, so each of them type-checks.
+    else add(name, `${name}: ${[...new Set(list.map((x) => `((${[`self: ${c.name}`, typeArgs(params(x.parameters, false))].filter(Boolean).join(', ')}) -> ${rets(x.returns)})`))].join(' & ')}`);
+  }
   for (const e of c.events ?? []) if (isOpen(e.security)) {
     const t = variadicLast((e.parameters ?? []).map((p) => ty(p.type)).filter((x) => x !== '()'));
     add(short(e.name), `${short(e.name)}: RBXScriptSignal<${t.length === 1 ? t[0] : `(${t.join(', ')})`}>`);

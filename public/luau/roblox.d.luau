@@ -5912,7 +5912,7 @@ declare extern type PhysicalProperties with
 end
 declare extern type Random with
 	function NextInteger(self, min: number, max: number): number
-	function NextNumber(self): number
+	NextNumber: ((self: Random) -> number) & ((self: Random, min: number, max: number) -> number)
 	function Shuffle(self, tb: {[any]: any}): ()
 	function NextUnitVector(self): Vector3
 	function Clone(self): Random
@@ -5974,9 +5974,9 @@ declare extern type Secret with
 	function addSuffix(self, suffix: string): Secret
 end
 declare extern type SecurityCapabilities with
-	function Add(self, ...: EnumSecurityCapability): SecurityCapabilities
-	function Remove(self, ...: EnumSecurityCapability): SecurityCapabilities
-	function Contains(self, ...: EnumSecurityCapability): boolean
+	Add: ((self: SecurityCapabilities, ...EnumSecurityCapability) -> SecurityCapabilities) & ((self: SecurityCapabilities, capabilities: SecurityCapabilities) -> SecurityCapabilities)
+	Remove: ((self: SecurityCapabilities, ...EnumSecurityCapability) -> SecurityCapabilities) & ((self: SecurityCapabilities, capabilities: SecurityCapabilities) -> SecurityCapabilities)
+	Contains: ((self: SecurityCapabilities, ...EnumSecurityCapability) -> boolean) & ((self: SecurityCapabilities, capabilities: SecurityCapabilities) -> boolean)
 end
 declare extern type TweenInfo with
 	EasingDirection: EnumEasingDirection

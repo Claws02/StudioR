@@ -191,7 +191,7 @@ float tn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return m
     const fill = out.clone().lerp(amb, 0.35);
     this.hemi.color.copy(fill).multiplyScalar(1.25).lerp(new THREE.Color(0.42, 0.6, 1), 0.18 * day);
     this.hemi.groundColor.copy(fill).multiplyScalar(0.95);
-    this.hemi.intensity = 3.9 * (0.16 + 0.84 * day);
+    this.hemi.intensity = 3.3 * (0.16 + 0.84 * day);
     const u = this.sky.material.uniforms;
     u.uSun!.value.copy(dir);
     u.uTop!.value.setRGB(0.012, 0.018, 0.05).lerp(new THREE.Color(0.1, 0.29, 0.72), day);
