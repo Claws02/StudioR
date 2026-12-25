@@ -1,0 +1,41 @@
+import { execFile } from 'node:child_process';
+import { mkdtempSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { request } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, test } from 'vitest';
+import { start } from '../../server/node';
+import { RobloxClient } from '@/roblox/client';
+import { fakeRoblox, KEY } from './roblox-cloud';
+
+const raw = (port: number, path: string) => new Promise<number>((ok) => { request({ port, path }, (r) => { r.resume(); ok(r.statusCode!); }).end(); });
+test('the Node server serves the app, keeps its files private and survives a restart', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'studior-')), site = join(dir, 'site'), data = join(dir, 'data');
+  mkdirSync(site); writeFileSync(join(site, 'index.html'), '<p>app</p>'); writeFileSync(join(dir, 'private.txt'), 'x');
+  const rb = fakeRoblox(), one = await start({ port: 0, host: '127.0.0.1', dir: data, site, env: { fetch: rb.send } });
+  const page = await fetch(`http://127.0.0.1:${one.port}/`);
+  expect(await page.text()).toBe('<p>app</p>');
+  expect(page.headers.get('content-security-policy')).toContain("object-src 'none'");
+  for (const p of ['/../private.txt', '/%2e%2e/private.txt', '/..%2fprivate.txt']) expect(await raw(one.port, p)).not.toBe(200);
+  const c = new RobloxClient(`http://127.0.0.1:${one.port}`);
+  await c.signIn(one.passcode);
+  await c.saveKey(KEY);
+  const up = await c.uploadPlace('2002', new Blob(['hello']), 'rbxl', true);
+  expect(up.operation).toBe('op-place');
+  expect(await ((rb.hits.at(-1)!.body as { file: File }).file).text()).toBe('hello');
+  for (const f of ['vault.json', 'settings.json']) expect(statSync(join(data, f)).mode & 0o077).toBe(0);
+  expect(readFileSync(join(data, 'vault.json'), 'utf8')).not.toContain(KEY);
+  await new Promise((r) => one.srv.close(r));
+  const two = await start({ port: 0, host: '127.0.0.1', dir: data, site, env: { fetch: rb.send } }), again = new RobloxClient(`http://127.0.0.1:${two.port}`);
+  expect(two.passcode).toBe(one.passcode);
+  await again.signIn(two.passcode);
+  expect((await again.account()).key?.name).toBe('StudioR');
+  await new Promise((r) => two.srv.close(r));
+});
+test('it starts from the command line with no build step', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'studior-')), p = execFile(process.execPath, ['server/node.ts'], { env: { ...process.env, PORT: '0', HOST: '127.0.0.1', STUDIOR_DATA: dir } });
+  let out = '';
+  await new Promise<void>((ok, bad) => { p.stdout!.on('data', (d: string) => { out += d; if (out.includes('Passcode')) ok(); }); p.on('exit', () => bad(new Error('it stopped: ' + out))); });
+  p.kill();
+  expect(out).toMatch(/StudioR is running[\s\S]*Passcode for publishing: [a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}/);
+});

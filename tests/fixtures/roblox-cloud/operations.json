@@ -1,0 +1,304 @@
+{
+ "source": "github.com/Roblox/creator-docs content/en-us/reference/cloud/openapi.json",
+ "commit": "83b1fed70ebf486acd960b165257a8c8c3a22c4a",
+ "operations": {
+  "experiences": {
+   "path": "/v2/users/{userId}/games",
+   "method": "GET",
+   "stability": "EXPERIMENTAL",
+   "scopes": [],
+   "apiKey": false,
+   "oauth": false,
+   "anonymous": true,
+   "body": []
+  },
+  "groupExperiences": {
+   "path": "/v2/groups/{groupId}/games",
+   "method": "GET",
+   "stability": null,
+   "scopes": [],
+   "apiKey": false,
+   "oauth": false,
+   "anonymous": true,
+   "body": []
+  },
+  "places": {
+   "path": "/v1/universes/{universeId}/places",
+   "method": "GET",
+   "stability": "EXPERIMENTAL",
+   "scopes": [],
+   "apiKey": false,
+   "oauth": false,
+   "anonymous": true,
+   "body": []
+  },
+  "universe": {
+   "path": "/cloud/v2/universes/{universeId}",
+   "method": "GET",
+   "stability": "STABLE",
+   "scopes": [],
+   "apiKey": true,
+   "oauth": true,
+   "anonymous": false,
+   "body": []
+  },
+  "universeUpdate": {
+   "path": "/cloud/v2/universes/{universeId}",
+   "method": "PATCH",
+   "stability": "STABLE",
+   "scopes": [
+    "universe:write"
+   ],
+   "apiKey": true,
+   "oauth": true,
+   "anonymous": false,
+   "body": [
+    "application/json-patch+json",
+    "application/json",
+    "text/json",
+    "application/*+json"
+   ]
+  },
+  "placeInfo": {
+   "path": "/cloud/v2/universes/{universeId}/places/{placeId}",
+   "method": "GET",
+   "stability": "STABLE",
+   "scopes": [],
+   "apiKey": true,
+   "oauth": true,
+   "anonymous": false,
+   "body": []
+  },
+  "placeUpdate": {
+   "path": "/cloud/v2/universes/{universeId}/places/{placeId}",
+   "method": "PATCH",
+   "stability": "STABLE",
+   "scopes": [
+    "universe.place:write"
+   ],
+   "apiKey": true,
+   "oauth": true,
+   "anonymous": false,
+   "body": [
+    "application/json-patch+json",
+    "application/json",
+    "text/json",
+    "application/*+json"
+   ]
+  },
+  "createExperience": {
+   "path": "/universes/v1/universes/create",
+   "method": "POST",
+   "stability": "EXPERIMENTAL",
+   "scopes": [
+    "universe:write"
+   ],
+   "apiKey": true,
+   "oauth": true,
+   "anonymous": false,
+   "body": [
+    "application/json-patch+json",
+    "application/json",
+    "text/json",
+    "application/*+json"
+   ]
+  },
+  "uploadPlace": {
+   "path": "/assets/v1/assets/{assetId}",
+   "method": "PATCH",
+   "stability": "BETA",
+   "scopes": [
+    "asset:write",
+    "universe-places:write",
+    "universe:publish"
+   ],
+   "apiKey": true,
+   "oauth": true,
+   "anonymous": false,
+   "body": [
+    "multipart/form-data"
+   ]
+  },
+  "uploadAsset": {
+   "path": "/assets/v1/assets",
+   "method": "POST",
+   "stability": "BETA",
+   "scopes": [
+    "asset:write"
+   ],
+   "apiKey": true,
+   "oauth": true,
+   "anonymous": false,
+   "body": [
+    "multipart/form-data"
+   ]
+  },
+  "operation": {
+   "path": "/assets/v1/operations/{operationId}",
+   "method": "GET",
+   "stability": "BETA",
+   "scopes": [
+    "asset:write",
+    "universe-places:write",
+    "universe:publish"
+   ],
+   "apiKey": true,
+   "oauth": true,
+   "anonymous": false,
+   "body": []
+  },
+  "history": {
+   "path": "/place-version-history-api/v1/{placeId}/history",
+   "method": "GET",
+   "stability": "EXPERIMENTAL",
+   "scopes": [
+    "universe.place:read"
+   ],
+   "apiKey": true,
+   "oauth": false,
+   "anonymous": false,
+   "body": []
+  },
+  "rollback": {
+   "path": "/assets/v1/assets/{assetId}/versions:rollback",
+   "method": "POST",
+   "stability": "BETA",
+   "scopes": [
+    "asset:write",
+    "universe-places:write"
+   ],
+   "apiKey": true,
+   "oauth": true,
+   "anonymous": false,
+   "body": [
+    "application/json"
+   ]
+  },
+  "restart": {
+   "path": "/cloud/v2/universes/{universeId}:restartServers",
+   "method": "POST",
+   "stability": "STABLE",
+   "scopes": [
+    "universe:write"
+   ],
+   "apiKey": true,
+   "oauth": true,
+   "anonymous": false,
+   "body": [
+    "application/json-patch+json",
+    "application/json",
+    "text/json",
+    "application/*+json"
+   ]
+  },
+  "runLuau": {
+   "path": "/cloud/v2/universes/{universe_id}/places/{place_id}/versions/{version_id}/luau-execution-session-tasks",
+   "method": "POST",
+   "stability": "STABLE",
+   "scopes": [
+    "universe.place.luau-execution-session:write"
+   ],
+   "apiKey": true,
+   "oauth": false,
+   "anonymous": false,
+   "body": [
+    "application/json",
+    "text/json",
+    "application/*+json"
+   ]
+  },
+  "luauTask": {
+   "path": "/cloud/v2/universes/{universe_id}/places/{place_id}/versions/{version_id}/luau-execution-sessions/{luau_execution_session_id}/tasks/{task_id}",
+   "method": "GET",
+   "stability": "STABLE",
+   "scopes": [
+    "universe.place.luau-execution-session:read",
+    "universe.place.luau-execution-session:write"
+   ],
+   "apiKey": true,
+   "oauth": false,
+   "anonymous": false,
+   "body": []
+  },
+  "luauLogs": {
+   "path": "/cloud/v2/universes/{universe_id}/places/{place_id}/versions/{version_id}/luau-execution-sessions/{luau_execution_session_id}/tasks/{task_id}/logs",
+   "method": "GET",
+   "stability": "STABLE",
+   "scopes": [
+    "universe.place.luau-execution-session:read",
+    "universe.place.luau-execution-session:write"
+   ],
+   "apiKey": true,
+   "oauth": false,
+   "anonymous": false,
+   "body": []
+  },
+  "dataStores": {
+   "path": "/cloud/v2/universes/{universe_id}/data-stores",
+   "method": "GET",
+   "stability": "STABLE",
+   "scopes": [
+    "universe-datastores.control:list"
+   ],
+   "apiKey": true,
+   "oauth": false,
+   "anonymous": false,
+   "body": []
+  },
+  "dataEntries": {
+   "path": "/cloud/v2/universes/{universe_id}/data-stores/{data_store_id}/entries",
+   "method": "GET",
+   "stability": "STABLE",
+   "scopes": [
+    "universe-datastores.objects:list"
+   ],
+   "apiKey": true,
+   "oauth": false,
+   "anonymous": false,
+   "body": []
+  },
+  "dataEntry": {
+   "path": "/cloud/v2/universes/{universe_id}/data-stores/{data_store_id}/entries/{entry_id}",
+   "method": "GET",
+   "stability": "STABLE",
+   "scopes": [
+    "universe-datastores.objects:read",
+    "universe-datastores.versions:read"
+   ],
+   "apiKey": true,
+   "oauth": false,
+   "anonymous": false,
+   "body": []
+  },
+  "dataEntryUpdate": {
+   "path": "/cloud/v2/universes/{universe_id}/data-stores/{data_store_id}/entries/{entry_id}",
+   "method": "PATCH",
+   "stability": "STABLE",
+   "scopes": [
+    "universe-datastores.objects:update",
+    "universe-datastores.control:create"
+   ],
+   "apiKey": true,
+   "oauth": false,
+   "anonymous": false,
+   "body": [
+    "application/json"
+   ]
+  },
+  "message": {
+   "path": "/cloud/v2/universes/{universeId}:publishMessage",
+   "method": "POST",
+   "stability": "STABLE",
+   "scopes": [
+    "universe-messaging-service:publish"
+   ],
+   "apiKey": true,
+   "oauth": true,
+   "anonymous": false,
+   "body": [
+    "application/json",
+    "application/*+json"
+   ]
+  }
+ }
+}

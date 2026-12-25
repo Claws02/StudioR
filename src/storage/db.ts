@@ -37,7 +37,8 @@ async function pipe(data: Uint8Array, s: GenericTransformStream): Promise<Uint8A
 }
 export const packDoc = (j: DocJson) => pipe(utf8(JSON.stringify(j)), new CompressionStream('gzip'));
 export const unpackDoc = async (b: Uint8Array) => JSON.parse(fromUtf8(await pipe(b, new DecompressionStream('gzip')))) as DocJson;
-export const newId = () => crypto.randomUUID();
+/** randomUUID exists only on secure pages, and StudioR also runs over plain http on a home network. */
+export const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 
 export const projects = {
   list: async () => (await run<ProjectInfo[]>('projects', 'readonly', (s) => s.getAll())).sort((a, b) => b.updated - a.updated),
