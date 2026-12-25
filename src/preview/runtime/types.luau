@@ -525,6 +525,8 @@ rt.Enum = rawmeta({ __t = "Enums" }, {
 				if k == "FromValue" then return function(_, v) return byValue[v] end end
 				local i = items[k]
 				if i then return i end
+				-- Key 0 is listed as None, and Roblox's own pages also call it Unknown.
+				if k == "Unknown" and items.None then return items.None end
 				error(tostring(k) .. " is not a valid member of \"Enum." .. name .. "\"", 2)
 			end,
 			__newindex = function() error("Enum items cannot be changed", 2) end,

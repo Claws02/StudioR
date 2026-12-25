@@ -172,6 +172,13 @@ test('AI keys: kept on the server, added to requests there, streamed back', asyn
   expect(seen[0]!.headers.get('authorization')).toBe('Bearer sk-test-12345678');
   expect(b.seen.join()).not.toContain('sk-test-12345678');
 });
+test('a model on the same computer is reached through the server, only when its owner turned that on', async () => {
+  const seen: Request[] = [], env = serverEnv({ localAi: true, fetch: async (i, init) => { seen.push(new Request(String(i), init)); return Response.json({ data: [{ id: 'qwen3' }] }); } }), b = browser(env);
+  await b.client.signIn(env.passcode);
+  await b.client.saveAiService({ name: 'mac', url: 'http://localhost:11434/v1', key: '' });
+  const r = await handle(new Request(`${SITE}/api/ai/mac/models`, { headers: { cookie: b.cookie(), 'x-studior': '1' } }), env);
+  expect([r.status, await r.json(), seen[0]!.url, seen[0]!.headers.get('authorization')]).toEqual([200, { data: [{ id: 'qwen3' }] }, 'http://localhost:11434/v1/models', null]);
+});
 test('the real-engine check runs as Luau, and its comparison finds what is missing', async () => {
   const rb = fakeRoblox(), env = serverEnv({ fetch: rb.send }), b = browser(env), doc = newPlace('E');
   await b.client.signIn(env.passcode); await b.client.saveKey(KEY);

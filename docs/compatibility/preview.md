@@ -11,7 +11,7 @@ Play runs your scripts on Roblox's own open-source Luau VM, twice: once as the s
 - Physics uses the same gravity, density, friction and bounce numbers, but a different solver: stacks, vehicles and fast parts will behave differently.
 - The player is the plain R15 body joined with Motor6Ds. New places on Roblox use AnimationConstraints for player characters (StarterPlayer.AvatarJointUpgrade), so find joints by both classes, as the bundled Clips module does.
 
-For the real engine without Studio, use **Publish > Check in Roblox's engine**, or publish the place privately and open it in the Roblox app. See [limits](../limits/README.md#5-testing-in-the-real-engine).
+For the real engine without Studio, use **Publish > Check it in the real engine**, or publish the place privately and open it in the Roblox app. See [limits](../limits/README.md#5-testing-in-the-real-engine).
 
 | Class | Methods emulated | Not emulated |
 |---|---:|---|

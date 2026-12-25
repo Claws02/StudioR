@@ -739,7 +739,7 @@ function CAS.SetImage() end
 function CAS.GetButton() return nil end
 local function input(d)
 	local i = rt.create("InputObject", "InputObject")
-	i.props.KeyCode = rt.Enum.KeyCode[d.key or "Unknown"]
+	i.props.KeyCode = rt.Enum.KeyCode[d.key or "None"]
 	i.props.UserInputType = rt.Enum.UserInputType[d.type]
 	i.props.UserInputState = rt.Enum.UserInputState[d.state]
 	i.props.Position = vec(d.x or 0, d.y or 0, 0)

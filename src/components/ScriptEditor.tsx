@@ -1,3 +1,4 @@
+import { KIND_WORDS, scriptKind } from '@/scripting/kind';
 import { useEffect, useRef, useState } from 'react';
 import { autocompletion, closeBrackets, closeBracketsKeymap, type Completion, completionKeymap, type CompletionContext } from '@codemirror/autocomplete';
 import { defaultKeymap, history, historyKeymap, indentWithTab, redo, toggleComment, undo } from '@codemirror/commands';
@@ -110,7 +111,7 @@ export function ScriptEditor({ onClose }: { onClose?: () => void }) {
   const act = (fn: (v: EditorView) => unknown) => () => { const v = view.current; if (v) { fn(v); v.focus(); } };
   const insert = (text: string) => act((v) => v.dispatch(v.state.replaceSelection(text)));
   const errors = problems.filter((p) => p.severity === 'error').length;
-  const runs = runsOn(node.cls);
+  const runs = runsOn(node.cls), kind = scriptKind(sourceOf(editor.doc, id));
   return <section aria-label="Script editor" className="flex h-full min-h-0 flex-col bg-bg">
     <div className="scroll flex shrink-0 items-stretch border-b border-line bg-surface" role="tablist">
       {editor.openScripts.map((s) => { const n = editor.doc.get(s); return n && <div key={s} className={`flex shrink-0 items-center border-r border-line ${s === id ? 'bg-bg shadow-[inset_0_2px_0_var(--c-primary)]' : ''}`}>
@@ -122,7 +123,7 @@ export function ScriptEditor({ onClose }: { onClose?: () => void }) {
       <IconButton label="Undo typing" onClick={act(undo)}><Undo2 size={17} /></IconButton><IconButton label="Redo typing" onClick={act(redo)}><Redo2 size={17} /></IconButton>
       <IconButton label="Format" onClick={async () => { const v = view.current; if (!v) return; try { const out = await formatLuau(v.state.doc.toString()); if (out !== v.state.doc.toString()) v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: out } }); editor.toast('Formatted', 'ok'); } catch (e) { editor.toast(`Fix the syntax error first. ${String(e instanceof Error ? e.message : e).split('\n')[0]}`, 'bad'); } }}><WandSparkles size={17} /></IconButton>
       <IconButton label="Comment lines" onClick={act(toggleComment)}><MessageSquareCode size={17} /></IconButton><IconButton label="Find" onClick={() => { if (view.current) openSearchPanel(view.current); }}><Search size={17} /></IconButton><IconButton label="API reference" onClick={() => showDocs()}><BookOpen size={17} /></IconButton>
-      <span className="ml-auto shrink-0 px-2 text-[12px] text-muted">{runs === 'server' ? 'Runs on the server' : runs === 'client' ? 'Runs on each player’s device' : 'Shared code'}</span>
+      <span className="ml-auto shrink-0 px-2 text-[12px] text-muted">{runs === 'server' ? 'Runs on the server' : runs === 'client' ? 'Runs on each player’s device' : 'Shared code'} · <button type="button" className="underline decoration-dotted" onClick={() => editor.toast(`${KIND_WORDS[kind.kind]}${kind.needs.length ? `: ${kind.needs.join(', ')}` : ''}`, 'info')}>{kind.kind === 'luau' ? 'plain Luau' : kind.kind === 'emulated' ? 'emulated here' : 'needs Roblox'}</button></span>
     </div>
     <div ref={host} className="min-h-0 flex-1 overflow-hidden" />
     {/* Characters that are slow to reach on the iPad's on-screen keyboard. */}

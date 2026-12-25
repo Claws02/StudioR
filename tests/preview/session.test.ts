@@ -159,3 +159,14 @@ h:TakeDamage(60) print(h.Health) h:TakeDamage(60)
   expect(text('server')).toEqual([expect.stringContaining('exhausted allowed execution time'), 'arrived true true true', '40', 'dead']);
   expect(text('client')).toEqual(['nil 0']);
 });
+
+test('a mouse press, a finger and a key reach scripts and tools', async () => {
+  const { doc, s } = world();
+  script(doc, 'LocalScript', s.StarterGui!, `
+game:GetService("UserInputService").InputBegan:Connect(function(i) print(i.UserInputType.Name, i.KeyCode.Name) end)
+print(Enum.KeyCode.Unknown == Enum.KeyCode.None)`);
+  const { s: ses, text } = await play(doc, 1);
+  for (const d of [{ type: 'MouseButton1' }, { type: 'Touch' }, { type: 'Keyboard', key: 'E' }] as const) ses.input({ ...d, state: 'Begin', x: 5, y: 5 });
+  ses.run(0.1);
+  expect(text().slice(-4)).toEqual(['true', 'MouseButton1 None', 'Touch None', 'Keyboard E']);
+});
