@@ -118,8 +118,8 @@ test('an AI model runs inside the page, from a file', async ({ page }) => {
   await page.getByRole('button', { name: 'Change this one' }).click();
   await page.getByLabel('Ask for a change').fill('hello');
   await page.getByLabel('Ask for a change').press('Enter');
-  // The fixture is a layer of random numbers, so any streamed text at all shows the whole path works.
-  await expect.poll(() => page.getByRole('log', { name: 'Conversation' }).innerText(), { timeout: 45_000 }).toMatch(/hello[\s\S]{60,}/);
+  // The fixture writes random letters without end, so a line of them shows that loading, prompting and streaming work.
+  await expect.poll(() => page.getByRole('log', { name: 'Conversation' }).innerText(), { timeout: 45_000 }).toMatch(/hello\s+Luau Programmer\s+[a-z ▁]{60,}/);
   await expect(page.getByText(/exceeds|did not load/)).toHaveCount(0);
   expect(errors.filter((e) => !/SharedArrayBuffer|WebGPU|webgpu/i.test(e))).toEqual([]);
 });

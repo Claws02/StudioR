@@ -1,6 +1,6 @@
 # Tasks
 
-What works, how it was checked, and what is left. **Checked** means a test in this repository or a look at the running app in Chromium at iPad and iPhone size. Nothing here has been run on a real iPad or in Roblox yet: those are in their own list at the end.
+What works, how it was checked, and what is left. **Checked** means a test in this repository or a look at the running app at iPad and iPhone size. The browser tests run in Chromium and in WebKit, Safari's engine, on every pull request. Nothing here has been run on a real iPad or in Roblox yet: those are in their own list at the end.
 
 `[x]` done and checked · `[~]` works, with the gap named · `[ ]` not started
 

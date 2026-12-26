@@ -7,6 +7,8 @@ w=gguf.GGUFWriter('tests/fixtures/ai/tiny-random.gguf','llama'); w.add_name('tin
 w.add_tokenizer_model('llama'); w.add_token_list(V); w.add_token_scores([0.0]*3+[0.0]*256+[-float(i) for i in range(n-259)]); w.add_token_types([2,3,3]+[6]*256+[1]*(n-259)); w.add_bos_token_id(1); w.add_eos_token_id(2); w.add_unk_token_id(0)
 w.add_chat_template("{% for m in messages %}{{ m['content'] }}\n{% endfor %}")
 r=np.random.default_rng(1); T=lambda *s:(r.normal(0,0.05,s)).astype(np.float32)
-w.add_tensor('token_embd.weight',T(n,e)); w.add_tensor('output_norm.weight',np.ones(e,np.float32)); w.add_tensor('output.weight',T(n,e))
+# The first number of every token is a constant, and only letters score well on it, so the model never picks the stop token by chance.
+emb,out=T(n,e),T(n,e); emb[:,0]=1; out[:,0]=-2; out[259:,0]=2
+w.add_tensor('token_embd.weight',emb); w.add_tensor('output_norm.weight',np.ones(e,np.float32)); w.add_tensor('output.weight',out)
 for k,s in {'attn_norm':(e,),'attn_q':(e,e),'attn_k':(e,e),'attn_v':(e,e),'attn_output':(e,e),'ffn_norm':(e,),'ffn_gate':(64,e),'ffn_up':(64,e),'ffn_down':(e,64)}.items(): w.add_tensor(f'blk.0.{k}.weight',T(*s))
 w.write_header_to_file(); w.write_kv_data_to_file(); w.write_tensors_to_file(); w.close()

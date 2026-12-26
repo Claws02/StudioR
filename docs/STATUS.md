@@ -1,10 +1,10 @@
 # Status: StudioR
 
-**Updated:** 2026-12-25 · **State:** Active
+**Updated:** 2026-12-26 · **State:** Active
 **One line:** the first version is complete enough to make, play and export a game in a browser. It has never touched a real iPad, a real Roblox account or a real AI model.
 
 ## In flight
-- The first pull request, `build` into `main`: everything so far.
+- [Pull request 1](https://github.com/Claws02/StudioR/pull/1), `build` into `main`: everything so far.
 
 ## Next up (ranked)
 1. Try it on an iPad with the [ten-minute check](testing/README.md#ten-minute-ipad-check), and fix what it finds.
