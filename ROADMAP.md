@@ -1,6 +1,6 @@
 # Roadmap
 
-Milestones follow the project specification. TASKS.md holds the detailed checklist and its evidence.
+Milestones follow the project specification. [TASKS.md](TASKS.md) holds the detailed checklist and its evidence.
 
 1. **Foundation:** repository, architecture, app scaffold, responsive iPad interface, local project storage.
 2. **3D editor:** viewport, cameras, part creation, selection, transform tools, Explorer, Properties.
