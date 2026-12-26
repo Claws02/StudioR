@@ -123,3 +123,15 @@ test('an AI model runs inside the page, from a file', async ({ page }) => {
   await expect(page.getByText(/exceeds|did not load/)).toHaveCount(0);
   expect(errors.filter((e) => !/SharedArrayBuffer|WebGPU|webgpu/i.test(e))).toEqual([]);
 });
+
+test('opens where the browser refuses storage, and says so', async ({ page }) => {
+  await page.addInitScript(() => {
+    const no = () => { throw new DOMException('refused', 'SecurityError'); };
+    for (const [o, k] of [[window, 'localStorage'], [window, 'sessionStorage'], [Navigator.prototype, 'serviceWorker']] as const) Object.defineProperty(o, k, { get: no, configurable: true });
+    IDBFactory.prototype.open = no;
+  });
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({ timeout: 20_000 });
+  await expect(page.getByText('Not saved')).toBeVisible();
+  await expect(page.getByText('Export your work before closing')).toBeVisible();
+});

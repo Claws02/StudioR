@@ -2,7 +2,9 @@ import { editor } from '@/editor/editor';
 
 /** Offline use, and updates that wait for the person. Only a built copy over https (or localhost) can have this. */
 export function offline(ready: (update: () => void) => void) {
-  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+  let can = false;
+  try { can = !!navigator.serviceWorker; } catch { /* a page shown inside a locked frame: reading this alone is refused */ }
+  if (!import.meta.env.PROD || !can) return;
   void navigator.serviceWorker.register('./sw.js').then((r) => {
     const offer = (w: ServiceWorker) => { if (navigator.serviceWorker.controller) ready(() => { navigator.serviceWorker.addEventListener('controllerchange', () => location.reload()); w.postMessage('update'); }); };
     if (r.waiting) offer(r.waiting);

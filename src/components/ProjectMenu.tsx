@@ -72,7 +72,7 @@ function Pictures() {
     {!list.length && <Empty>Pictures you add show on parts straight away. Publishing uploads them to your Roblox account first.</Empty>}</div>;
 }
 export type Theme = 'system' | 'light' | 'dark';
-export const theme = () => (localStorage.getItem('theme') as Theme | null) ?? 'system';
+export const theme = (): Theme => { try { return (localStorage.getItem('theme') as Theme | null) ?? 'system'; } catch { return 'system'; } };
 export function applyTheme(t: Theme) { try { localStorage.setItem('theme', t); } catch { /* private mode */ } if (t === 'system') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t; }
 function Settings() {
   const [t, setT] = useState<Theme>(theme);

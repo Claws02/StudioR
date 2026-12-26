@@ -75,6 +75,6 @@ export function App() {
     {editor.playing && <Suspense fallback={null}><PlayView /></Suspense>}
     {editor.publishing && <Suspense fallback={null}><Publish onClose={() => editor.set({ publishing: false })} /></Suspense>}
     {menu && <ProjectMenu tab={menu} onClose={() => setMenu(null)} />}
-    {toast && <div role="status" className={`glass rise fixed bottom-24 left-1/2 z-[60] max-w-[90%] -translate-x-1/2 px-4 py-2 ${toast.kind === 'bad' ? '!bg-bad text-black' : ''}`}>{toast.text}</div>}
+    {toast && <div role="status" className={`glass rise fixed bottom-24 left-1/2 z-[60] max-w-[90%] -translate-x-1/2 px-4 py-2 ${toast.kind === 'bad' ? 'border-2 border-bad font-medium' : ''}`}>{toast.text}</div>}
   </div>;
 }

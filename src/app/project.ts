@@ -77,7 +77,7 @@ export async function resume() {
   try {
     const last = await kv.get<string>('last'), all = await projects.list(), p = all.find((x) => x.id === last) ?? all[0];
     if (p) { await openProject(p.id); return; }
-  } catch (e) { editor.toast(`Projects cannot be kept in this browser (${e instanceof Error ? e.message : String(e)}). Export your work before closing.`, 'bad'); editor.open(newPlace('My first game'), null); return; }
+  } catch (e) { editor.toast(`Projects cannot be kept in this browser (${e instanceof Error ? e.message : String(e)}). Export your work before closing.`, 'bad'); editor.open(newPlace('My first game'), null); setState('failed'); return; }
   await createProject(newPlace('My first game'));
 }
 
