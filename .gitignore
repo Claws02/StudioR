@@ -13,3 +13,4 @@ playwright-report/
 .wrangler/
 .dev.vars
 .DS_Store
+target/
