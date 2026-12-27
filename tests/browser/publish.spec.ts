@@ -1,7 +1,9 @@
 import { expect, type Page, test } from 'playwright/test';
+import { flat } from './flat';
 
 /** The Publish screen against a stand-in server, following the first real set-up on 2026-12-27. */
 test.use({ serviceWorkers: 'block' });
+test.beforeEach(({ page }) => flat(page));
 async function server(page: Page, universes: string[]) {
   const calls: string[] = [];
   let open = false, key = false;
