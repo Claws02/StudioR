@@ -152,8 +152,9 @@ async function oauthDone(url: URL, env: Env, now: number): Promise<Response> {
   await put(env, 'roblox-oauth', await tokens(env, { grant_type: 'authorization_code', code, code_verifier: saved.verifier, redirect_uri: callback(url) }, now));
   return page('Your Roblox account is connected.');
 }
-async function credentials(env: Env, scopes: readonly string[], now: number): Promise<Record<string, string>> {
-  if (!scopes.length) return {};
+async function credentials(env: Env, op: Operation, now: number): Promise<Record<string, string>> {
+  // Public lists take no key, so they never get one.
+  if (!op.scopes.length && !op.keyed) return {};
   const k = await take<{ key: string; info: KeyInfo }>(env, 'roblox-key');
   if (k) return { 'x-api-key': k.key };
   let t = await take<Tokens>(env, 'roblox-oauth');
@@ -167,7 +168,7 @@ async function callRoblox(name: string, req: Request, env: Env, now: number): Pr
   if (!Object.hasOwn(OPERATIONS, name)) throw new Refuse(404, `StudioR has no Roblox request called "${name}"`);
   const op: Operation = OPERATIONS[name as keyof typeof OPERATIONS];
   let params: Record<string, unknown>, query: Record<string, unknown> = {}, body: BodyInit | undefined;
-  const headers = await credentials(env, op.scopes, now);
+  const headers = await credentials(env, op, now);
   if (op.body === 'file') {
     if (Number(req.headers.get('content-length') ?? 0) > MAX_FILE) throw new Refuse(413, 'Files can be at most 100 MB');
     const f = await req.formData(), file = f.get('file'), meta = f.get('request');
@@ -194,7 +195,7 @@ async function callRoblox(name: string, req: Request, env: Env, now: number): Pr
   return new Response(text || '{}', { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 }
 function problem(t: string): string { try { const j = JSON.parse(t) as { message?: string; code?: string; errors?: { message?: string }[]; error?: { message?: string } | string }; return j.message ?? j.errors?.[0]?.message ?? (typeof j.error === 'string' ? j.error : j.error?.message) ?? j.code ?? 'no reason given'; } catch { return t.slice(0, 160).replace(/<[^>]*>/g, ' ').trim() || 'no reason given'; } }
-const advice = (s: number, op: Operation) => (s === 401 ? 'The key is not valid any more. Connect a new one.' : s === 403 ? `The key may lack a permission: ${op.scopes.join(' or ')}, or may not cover this experience.` : s === 404 ? 'Check that the experience and place still exist and belong to this account.' : s === 409 ? 'Someone may be editing the place in Studio right now. Close that session and try again.' : s === 429 ? 'Roblox limits how often this can run. Wait a minute.' : s >= 500 ? 'The problem is on Roblox\'s side. status.roblox.com shows known trouble.' : '');
+const advice = (s: number, op: Operation) => (s === 401 ? 'The key is not valid any more. Connect a new one.' : s === 403 ? (op.scopes.length ? `The key may lack a permission: ${op.scopes.join(' or ')}, or may not cover this experience.` : 'Check the id, and that the key covers this experience.') : s === 404 ? 'Check that the experience and place still exist and belong to this account.' : s === 409 ? 'Someone may be editing the place in Studio right now. Close that session and try again.' : s === 429 ? 'Roblox limits how often this can run. Wait a minute.' : s >= 500 ? 'The problem is on Roblox\'s side. status.roblox.com shows known trouble.' : '');
 
 // ---------------------------------------------------------------- AI services that need a key
 const services = async (env: Env) => (await take<Record<string, AiService & { key: string }>>(env, 'ai')) ?? {};

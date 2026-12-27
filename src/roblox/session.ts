@@ -4,12 +4,12 @@ import { checkpoint } from '@/app/project';
 import { localAssets, updateAsset } from '@/components/assets';
 import { editor } from '@/editor/editor';
 import { kv } from '@/storage/db';
-import { type Account, CloudError, type Experience, type Place, RobloxClient, type Version } from './client';
+import { type Account, CloudError, type Experience, limitedTo, type Place, RobloxClient, type Version } from './client';
 import { compareWithEngine, ENGINE_CHECK, type EngineReport, publishPlace, type PublishResult, type PublishStep } from './publish';
 
 /** Where a project goes on Roblox, and what the last upload did. Kept per project on this device. */
 export interface Target { universe: string; experience: string; place: string; placeName: string; last?: { version: string; at: number; published: boolean } }
-type Stage = 'checking' | 'no-server' | 'locked' | 'no-key' | 'ready';
+type Stage = 'checking' | 'no-server' | 'not-set-up' | 'locked' | 'no-key' | 'ready';
 class Cloud {
   client = new RobloxClient();
   stage: Stage = 'checking';
@@ -43,12 +43,18 @@ class Cloud {
   /** Finds out how far the connection goes. Each stage has its own screen. */
   async look() {
     this.stage = 'checking'; this.bump();
-    try { this.oauth = (await this.client.health()).oauth; } catch { this.stage = 'no-server'; this.bump(); return; }
+    try { this.oauth = (await this.client.health()).oauth; } catch (e) { this.stage = e instanceof CloudError && e.status === 503 ? 'not-set-up' : 'no-server'; this.bump(); return; }
     try { this.account = await this.client.account(); } catch (e) { this.stage = 'locked'; if (e instanceof CloudError && e.status !== 401) this.fail(e); this.bump(); return; }
     this.stage = this.account.key || this.account.oauth ? 'ready' : 'no-key';
     this.wire();
     this.bump();
-    if (this.stage === 'ready') await this.run('Looking up your experiences', async () => { this.experiences = this.user ? await this.client.experiences(this.user) : []; if (this.target) await this.showVersions(); });
+    if (this.stage === 'ready') await this.run('Looking up your experiences', async () => { this.experiences = await this.reachable(); if (this.target) await this.showVersions(); });
+  }
+  /** Public experiences, and the ones the key names. Roblox's public list leaves out private ones, which is where a first test belongs. */
+  private async reachable(): Promise<Experience[]> {
+    const only = limitedTo(this.account), open = this.user ? await this.client.experiences(this.user).catch((e: unknown) => { if (!only.length) throw e; return []; }) : [];
+    const named = await Promise.all(only.slice(0, 20).map((id) => open.find((e) => e.id === id) ?? this.client.experience(id).catch(() => null)));
+    return only.length ? named.filter((e) => e !== null) : open;
   }
   private wire() {
     setServerInfo(() => ({ url: this.client.url, headers: this.client.headers() }));

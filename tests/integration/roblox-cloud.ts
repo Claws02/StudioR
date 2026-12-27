@@ -16,6 +16,9 @@ export function fakeRoblox(over: (h: Hit) => Response | undefined = () => undefi
     const p = url.pathname;
     if (p === '/api-keys/v1/introspect') return (h.body as { apiKey: string }).apiKey === KEY ? j({ name: 'StudioR', authorizedUserId: 42, enabled: true, expired: false, expirationTimeUtc: '2027-06-01T00:00:00Z', scopes: [{ name: 'universe-places', operations: ['write'], universeIds: ['1001'] }, { name: 'universe', operations: ['publish'], universeIds: ['1001'] }] }) : j({ message: 'Invalid API key' }, 401);
     if (p === '/v2/users/42/games') return j({ data: [{ id: 1001, name: 'My Game', rootPlace: { id: 2002, type: 'Place' } }], nextPageCursor: null });
+    // Roblox's own words to a caller without a key, seen on 2026-12-27.
+    if (p.startsWith('/cloud/v2/') && !h.headers.get('x-api-key') && !h.headers.get('authorization')) return j({ errors: [{ code: 0, message: 'Invalid authentication data provided' }] }, 403);
+    if (p === '/cloud/v2/universes/1001') return j({ path: 'universes/1001', displayName: 'Private Test', visibility: 'PRIVATE', rootPlace: 'universes/1001/places/2002' });
     if (p === '/v1/universes/1001/places') return j({ data: [{ id: 2002, name: 'Start' }, { id: 2003, name: 'Arena' }] });
     if (p === '/assets/v1/assets/2002' && h.method === 'PATCH') { version++; polls = 0; return j({ path: 'operations/op-place', operationId: 'op-place', done: false }); }
     if (p === '/assets/v1/assets' && h.method === 'POST') return j({ path: 'operations/op-image', operationId: 'op-image', done: false });
