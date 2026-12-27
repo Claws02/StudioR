@@ -1,10 +1,10 @@
 # Status: StudioR
 
 **Updated:** 2026-12-27 · **State:** Active
-**One line:** the first version is complete enough to make, play and export a game in a browser. It is live on Cloudflare. It has not been checked on a real iPad, with a real Roblox account or with a real AI model.
+**One line:** the first version is complete enough to make, play and export a game in a browser. It is live on Cloudflare. It runs on a real iPhone and a real Roblox key connects. No game has reached Roblox yet, and no real AI model has been tried.
 
 ## In flight
-- `claude/second-visit` into `main`: the live site opened once per device and then failed. Fixes that and frees devices already stuck.
+- `claude/private-places` into `main`: StudioR looked up private experiences without the key, so Roblox refused. Fixes that and the traps on the Publish screen.
 
 ## Next up (ranked)
 1. Try it on an iPad with the [ten-minute check](testing/README.md#ten-minute-ipad-check), and fix what it finds.

@@ -6,8 +6,10 @@ export interface Operation {
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
   host: 'apis.roblox.com' | 'games.roblox.com' | 'develop.roblox.com';
   path: string;
-  /** Permissions an API key needs. Empty means Roblox answers without any. */
+  /** Permissions an API key needs. */
   scopes: string[];
+  /** Needs no permission, but still a key: without one, Roblox refuses even the owner of a private experience. */
+  keyed?: true;
   /** read: looks only. write: changes something on Roblox. publish: players see the result. */
   risk: 'read' | 'write' | 'publish';
   stability: 'STABLE' | 'BETA' | 'EXPERIMENTAL';
@@ -20,9 +22,9 @@ export const OPERATIONS = {
   experiences: { method: 'GET', host: 'games.roblox.com', path: '/v2/users/{user}/games', scopes: [], risk: 'read', stability: 'EXPERIMENTAL', does: 'Lists the public experiences of the connected account' },
   groupExperiences: { method: 'GET', host: 'games.roblox.com', path: '/v2/groups/{group}/games', scopes: [], risk: 'read', stability: 'EXPERIMENTAL', does: 'Lists a group\'s experiences' },
   places: { method: 'GET', host: 'develop.roblox.com', path: '/v1/universes/{universe}/places', scopes: [], risk: 'read', stability: 'EXPERIMENTAL', does: 'Lists the places in an experience' },
-  universe: cloud('GET', '/cloud/v2/universes/{universe}', [], 'read', 'STABLE', 'Reads an experience\'s name and settings'),
+  universe: { ...cloud('GET', '/cloud/v2/universes/{universe}', [], 'read', 'STABLE', 'Reads an experience\'s name and settings'), keyed: true },
   universeUpdate: cloud('PATCH', '/cloud/v2/universes/{universe}', ['universe:write'], 'write', 'STABLE', 'Changes experience settings', 'json'),
-  placeInfo: cloud('GET', place, [], 'read', 'STABLE', 'Reads a place\'s name and description'),
+  placeInfo: { ...cloud('GET', place, [], 'read', 'STABLE', 'Reads a place\'s name and description'), keyed: true },
   placeUpdate: cloud('PATCH', place, ['universe.place:write'], 'write', 'STABLE', 'Changes a place\'s name or description', 'json'),
   createExperience: cloud('POST', '/universes/v1/universes/create', ['universe:write'], 'write', 'EXPERIMENTAL', 'Makes a new experience', 'json'),
   uploadPlace: cloud('PATCH', '/assets/v1/assets/{place}', ['universe-places:write', 'universe:publish'], 'publish', 'BETA', 'Uploads the place file, and publishes it when asked', 'file'),
@@ -65,10 +67,13 @@ export const KEY_SETS = {
   live: { title: 'Message running servers', scopes: { 'universe-messaging-service': ['publish'] } },
 } as const;
 export type KeySet = keyof typeof KEY_SETS;
-/** Roblox's own key page with the permissions already ticked. The person still reviews and makes the key there. */
-export function keyPageLink(sets: KeySet[]): string {
+/**
+ * Roblox's own key page with the permissions already filled in. The person still names and makes the key there.
+ * With an experience, the key reaches that one only. Without, the person picks on Roblox's page.
+ */
+export function keyPageLink(sets: KeySet[], universe = ''): string {
   const u = new URL('https://create.roblox.com/dashboard/credentials');
   u.searchParams.set('prefill', '1');
-  for (const s of sets) for (const [scope, ops] of Object.entries(KEY_SETS[s].scopes)) u.searchParams.append('scope', `${scope}::${(ops as readonly string[]).join(',')}`);
+  for (const s of sets) for (const [scope, ops] of Object.entries(KEY_SETS[s].scopes)) u.searchParams.append('scope', `${scope}:${!universe ? '' : scope === 'asset' ? 'U' : universe}:${(ops as readonly string[]).join(',')}`);
   return u.toString();
 }

@@ -99,6 +99,8 @@ export class RobloxClient {
     throw new CloudError('The check in Roblox did not finish in time', '', 0);
   }
 }
+/** The experiences a key is limited to. Empty means all of them: Roblox writes that as "*". */
+export function limitedTo(a: Account | null): string[] { const u = a?.key?.universes ?? []; return u.includes('*') ? [] : u; }
 /** Which permissions a request still lacks on the connected key. */
 export function lacking(a: Account | null, op: OperationName): string[] {
   const need = OPERATIONS[op].scopes as readonly string[], have = a?.key?.scopes ?? a?.oauth?.scopes ?? [];

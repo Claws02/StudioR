@@ -60,6 +60,9 @@ test('the key goes in once, is stored encrypted, and never comes back out', asyn
   expect(rb.hits.at(-1)!.headers.get('x-api-key')).toBe(KEY);
   // Public lists are asked for without the key.
   expect(rb.hits.find((h) => h.url.hostname === 'games.roblox.com')!.headers.get('x-api-key')).toBeNull();
+  // A private experience answers only to its owner's key, though the request needs no permission.
+  expect(await b.client.experience('1001')).toEqual({ id: '1001', name: 'Private Test', rootPlace: '2002' });
+  expect(rb.hits.at(-1)!.headers.get('x-api-key')).toBe(KEY);
   await b.client.disconnect();
   await expect(b.client.history('2002')).rejects.toThrow('No Roblox account is connected');
 });

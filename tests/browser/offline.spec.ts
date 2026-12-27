@@ -3,6 +3,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join } from 'node:path';
 import { expect, test } from 'playwright/test';
+import { flat } from './flat';
 
 /**
  * Serves the built site the way Cloudflare's static assets do: /index.html answers with a redirect to /.
@@ -13,7 +14,8 @@ const built = readFileSync('dist/sw.js', 'utf8'), files = /FILES = (\[.*?\]), NA
 /** The worker as first released, filled in as the build did. */
 const first = readFileSync('tests/fixtures/sw-first-release.js', 'utf8').replace("'dev'", '"first"').replace('[/* files */]', files);
 let srv: Server, url: string, worker: string, down: boolean;
-test.beforeEach(async () => {
+test.beforeEach(async ({ page }) => {
+  await flat(page);
   worker = built; down = false;
   srv = createServer((q, r) => {
     const path = decodeURIComponent(new URL(q.url!, 'http://x').pathname);
@@ -48,5 +50,8 @@ test('a device stuck on the first release opens again by itself @small', async (
   worker = built;
   await expect(async () => { await page.goto(url, { timeout: 5000 }); await ready(page); }).toPass({ timeout: 30_000, intervals: [1000] });
   // The game made before it got stuck is still there.
-  await page.waitForFunction(() => { const s = (window as unknown as { studior?: { editor: { doc: { walk(): Iterable<{ name: string }> } } } }).studior; return !!s && [...s.editor.doc.walk()].some((n) => n.name === 'Part'); });
+  const panels = page.getByRole('navigation', { name: 'Panels' });
+  if (await panels.getByRole('button', { name: 'Explorer' }).count()) await panels.getByRole('button', { name: 'Explorer' }).click();
+  await page.getByLabel('Search the project').fill('Part');
+  await expect(page.getByRole('treeitem', { name: /^Part/ })).toBeVisible();
 });
