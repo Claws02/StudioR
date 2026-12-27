@@ -1,10 +1,10 @@
 # Status: StudioR
 
-**Updated:** 2026-12-26 · **State:** Active
-**One line:** the first version is complete enough to make, play and export a game in a browser. It has never touched a real iPad, a real Roblox account or a real AI model.
+**Updated:** 2026-12-27 · **State:** Active
+**One line:** the first version is complete enough to make, play and export a game in a browser. It is live on Cloudflare. It has not been checked on a real iPad, with a real Roblox account or with a real AI model.
 
 ## In flight
-- [Pull request 1](https://github.com/Claws02/StudioR/pull/1), `build` into `main`: everything so far.
+- `claude/second-visit` into `main`: the live site opened once per device and then failed. Fixes that and frees devices already stuck.
 
 ## Next up (ranked)
 1. Try it on an iPad with the [ten-minute check](testing/README.md#ten-minute-ipad-check), and fix what it finds.
@@ -16,7 +16,7 @@
 - A picture model as its own role, mesh import, material pictures on parts, more kinds of generated game, several players in one play-test.
 
 ## Waiting on the owner
-- Reviewing and merging the pull request, the iPad check, a Roblox key, and choosing where it is hosted.
+- Merging the pull request, the iPad check, and a Roblox key.
 
 ## Known issues
 - Physics is Rapier, not Roblox's solver. Stacks and vehicles behave differently.
