@@ -5,7 +5,7 @@ Roblox documents this: [Publish places with API keys](https://create.roblox.com/
 ## From the app
 
 1. [Connect your account](connect.md) once.
-2. The experience must exist. **Make a new one** asks Roblox for a private experience (Roblox calls that request experimental), or make a blank one on the [Creator Dashboard](https://create.roblox.com/dashboard/creations) in Safari.
+2. The experience must exist. **Make a new one** asks Roblox for a private experience (Roblox calls that request experimental). An experience you already have works too: the [Creator Dashboard](https://create.roblox.com/dashboard/creations) lists them. **Not verified:** whether that page can make a blank one from a phone.
 3. Press **Publish**, choose the experience and place, and read the compatibility report. **Save to Roblox, not live** stores a version nobody sees. **Publish now** makes it live, after you confirm.
 4. StudioR uploads pictures and animations that Roblox lacks, sends the file, and waits for Roblox to say which version it became.
 5. **Check it in the real engine** opens that version inside the real engine, on Roblox's servers, and compares what loaded with what was sent.

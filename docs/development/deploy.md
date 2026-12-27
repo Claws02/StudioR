@@ -6,12 +6,13 @@ The app is plain files and works on any https host. The server is optional: it i
 
 Cloudflare's free plan is enough for one person. No card is needed at the time of writing; check their page.
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Claws02/StudioR)
+1. Fork this repository. In the [Cloudflare dashboard](https://dash.cloudflare.com) create a Worker by importing that repository, named `studior`.
+2. Type the build command `npm run build` and the deploy command `npx wrangler deploy`. Cloudflare's own builds do not run the build command written in [`wrangler.jsonc`](../../wrangler.jsonc). The KV storage is made on the first deploy.
+3. In the Worker's *Settings > Variables and secrets*, add two **secrets**: **STUDIOR_PASSCODE** (10 or more characters, you will type it in StudioR) and **STUDIOR_SECRET** (24 or more random characters, never needed again). The list under *Build* is a different one: values there never reach the running server, which then answers "This server is not set up yet".
+4. Open the `workers.dev` address in Safari, then *Share > Add to Home Screen*.
+5. Press **Publish** in StudioR and type the passcode.
 
-1. Press the button in Safari and sign in. Cloudflare copies the repository to your GitHub and reads [`wrangler.jsonc`](../../wrangler.jsonc).
-2. Fill in **STUDIOR_PASSCODE** (10 or more characters, you will type it in StudioR) and **STUDIOR_SECRET** (24 or more random characters, never needed again). Let it create the KV storage.
-3. Open the `workers.dev` address it gives you, then *Share > Add to Home Screen*.
-4. Press **Publish** in StudioR and type the passcode.
+Every merge to `main` then goes live by itself.
 
 ## App and server on your own computer
 
@@ -41,4 +42,5 @@ Over plain `http://` Safari allows everything except offline use. For https, put
 
 - The Node server: started as a real process in the tests, restarted, attacked with path tricks.
 - The Cloudflare Worker: run in Cloudflare's own local runtime (`wrangler dev`): page, headers, sign-in and storage answered correctly.
-- **Not verified:** the Deploy button and a live `workers.dev` address, which need a Cloudflare account.
+- A live `workers.dev` address: opened, and its server reached the passcode step (2026-12-27).
+- Cloudflare answers `/index.html` with a redirect to `/`, which `vite preview` and the Node server do not. The first release broke on that at the second visit. `tests/browser/offline.spec.ts` now serves the app the same way.

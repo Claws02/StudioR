@@ -8,7 +8,7 @@
 | `tests/ai` | Tools refuse bad input and undo cleanly, agents recover from errors, generated games type-check and play without errors, many seeds |
 | `tests/integration` | The server as an attacker and as a user, publishing against a stand-in Roblox, the command-line publisher |
 | `tests/compatibility` | The generated documents match the code |
-| `tests/browser` | The built app in a browser at iPad and iPhone size: touch, scripts, making a game, importing, both visual editors, offline, a model running in the page |
+| `tests/browser` | The built app in a browser at iPad and iPhone size: touch, scripts, making a game, importing, both visual editors, opening again and offline behind a Cloudflare-like host, a model running in the page |
 
 The AI tests use a stand-in model with scripted answers. They prove the plumbing, not how clever a real model is.
 
